@@ -26,11 +26,11 @@ import {
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
-const STORAGE_KEY = 'loka_vite_v2'
+const STORAGE_KEY = 'loka_vite_v3'
 const CATEGORIES = ['Semua', 'Restoran', 'Café', 'Clothing', 'Event', 'Retail']
 
 const WEEK_DAYS = [
-  { key: '2026-12-18', label: 'Hari ini', num: '18', count: 24 },
+  { key: '2026-12-18', label: 'Jum', num: '18', count: 24 },
   { key: '2026-12-19', label: 'Sab', num: '19', count: 15 },
   { key: '2026-12-20', label: 'Min', num: '20', count: 9 },
   { key: '2026-12-21', label: 'Sen', num: '21', count: 21 },
@@ -107,7 +107,6 @@ const INITIAL_DATA = {
         'Membantu penyajian meja tamu, membersihkan area makan, dan koordinasi pesanan dengan tim dapur pada jam makan malam.',
       requirements: 'Kemeja hitam polos, celana bahan gelap, sepatu tertutup, datang 15 menit lebih awal untuk briefing.',
       perks: ['Makan malam kru 1x', 'Air mineral bebas', 'Parkir gratis'],
-      avatarBg: 'bg-orange-100',
     },
     {
       id: 'sh-2',
@@ -127,7 +126,6 @@ const INITIAL_DATA = {
         'Mengoperasikan mesin espresso dasar, menerima pesanan di kasir POS, dan menjaga kebersihan bar area depan.',
       requirements: 'Pengalaman minimal 3 bulan di F&B / kasir, ramah, dan terbiasa memakai sistem POS.',
       perks: ['Minuman kopi 1 cup', 'Ruang istirahat AC'],
-      avatarBg: 'bg-neutral-200',
     },
     {
       id: 'sh-3',
@@ -147,7 +145,6 @@ const INITIAL_DATA = {
         'Membantu merapikan display pakaian, melipat stok ukuran baru, dan melayani pertanyaan pelanggan di lantai penjualan.',
       requirements: 'Berpenampilan rapi, komunikatif, dan bersedia berdiri selama jam operasional.',
       perks: ['Snack & minum', 'Bonus lembur jika ada'],
-      avatarBg: 'bg-amber-100',
     },
   ],
   bookings: [],
@@ -229,7 +226,7 @@ function PasswordInput({ label, value, onChange, placeholder, required = true })
           className="absolute right-3 top-1/2 -translate-y-1/2 text-[#737373] hover:text-[#111111]"
           aria-label="Tampilkan password"
         >
-          {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          {show ? <EyeOff className="w-4 h-4"/> : <Eye className="w-4 h-4"/>}
         </button>
       </div>
     </div>
@@ -248,16 +245,14 @@ export default function App() {
 
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [authView, setAuthView] = useState('login')
-  const [role, setRole] = useState('worker') // worker | company
+  const [role, setRole] = useState('worker')
   const [activeTab, setActiveTab] = useState('home')
   const [toast, setToast] = useState('')
 
-  // Search & Filter
   const [search, setSearch] = useState('')
   const [selectedDay, setSelectedDay] = useState('2026-12-18')
   const [selectedCategory, setSelectedCategory] = useState('Semua')
 
-  // Modals & Drawers
   const [selectedShift, setSelectedShift] = useState(null)
   const [walletModal, setWalletModal] = useState(null)
   const [walletAmount, setWalletAmount] = useState('100000')
@@ -265,7 +260,6 @@ export default function App() {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
 
-  // Auth Forms
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [forgotEmail, setForgotEmail] = useState('')
@@ -286,7 +280,6 @@ export default function App() {
     referralCode: '',
   })
 
-  // Company Post Shift Form
   const [shiftForm, setShiftForm] = useState({
     title: '',
     category: 'Café',
@@ -477,7 +470,6 @@ export default function App() {
       description: shiftForm.description || 'Membantu operasional shift sesuai arahan PIC di lokasi.',
       requirements: shiftForm.requirements || 'Berpakaian rapi dan datang 15 menit sebelum mulai.',
       perks: ['Air mineral', 'Pembayaran jelas'],
-      avatarBg: 'bg-neutral-200',
     }
     setData((prev) => ({
       ...prev,
@@ -496,7 +488,33 @@ export default function App() {
           gross: totalLock,
           fee: 0,
           net: totalLock,
-          note: `Saldo proses shift: ${newShift.title} (${spots} slot)`, createdAt: 'Hari ini', }, ...prev.ledger, ], })) setShiftForm({ ...shiftForm, title: '', description: '', requirements: '' }) setActiveTab('home') notify('Shift berhasil tayang & dana masuk ke Saldo Proses.') }  const handleWalletSubmit = (e) => { e.preventDefault() const amt = Math.max(10000, Number(walletAmount) \vert{}\vert{} 0) const { type, owner } = walletModal  if (owner === 'worker') { if (type === 'deposit') { setData((prev) => ({ ...prev, workerBalanceActive: prev.workerBalanceActive + amt, ledger: [ { id: 'tx-' + Date.now(), owner: 'worker', type: 'deposit', gross: amt, fee: 0, net: amt, note: 'Deposit saldo pekerja', createdAt: 'Hari ini' }, ...prev.ledger, ], })) notify(`Deposit ${formatRp(amt)} berhasil.`)
+          note: `Saldo proses shift: ${newShift.title} (${spots} slot)`,
+          createdAt: 'Hari ini',
+        },
+        ...prev.ledger,
+      ],
+    }))
+    setShiftForm({ ...shiftForm, title: '', description: '', requirements: '' })
+    setActiveTab('home')
+    notify('Shift berhasil tayang & dana masuk ke Saldo Proses.')
+  }
+
+  const handleWalletSubmit = (e) => {
+    e.preventDefault()
+    const amt = Math.max(10000, Number(walletAmount) || 0)
+    const { type, owner } = walletModal
+
+    if (owner === 'worker') {
+      if (type === 'deposit') {
+        setData((prev) => ({
+          ...prev,
+          workerBalanceActive: prev.workerBalanceActive + amt,
+          ledger: [
+            { id: 'tx-' + Date.now(), owner: 'worker', type: 'deposit', gross: amt, fee: 0, net: amt, note: 'Deposit saldo pekerja', createdAt: 'Hari ini' },
+            ...prev.ledger,
+          ],
+        }))
+        notify(`Deposit ${formatRp(amt)} berhasil.`)
       } else {
         if (amt > data.workerBalanceActive) return notify('Saldo Aktif tidak cukup.')
         const fee = Math.round(amt * 0.03)
@@ -523,7 +541,7 @@ export default function App() {
             ...prev.ledger,
           ],
         }))
-        notify(`Deposit masuk ${formatRp(amt)} (total bayar${formatRp(total)}).`)
+        notify(`Deposit masuk ${formatRp(amt)} (total bayar ${formatRp(total)}).`)
       } else {
         if (amt > data.companyBalanceActive) return notify('Saldo Aktif tidak cukup.')
         const fee = Math.round(amt * 0.015)
@@ -565,7 +583,6 @@ export default function App() {
     notify('Ulasan & rating terkirim.')
   }
 
-  // ==================== AUTH SCREEN ====================
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4">
@@ -576,7 +593,7 @@ export default function App() {
         )}
         <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6">
           <div className="flex items-center gap-3 mb-5">
-            <LokaMark squircle size={44} />
+            <LokaMark size="{44}" squircle/>
             <div>
               <h1 className="text-xl font-extrabold tracking-tight text-[#111111] leading-none">LOKA</h1>
               <p className="text-xs font-semibold text-[#737373] mt-0.5">Lowongan Kerja</p>
@@ -628,12 +645,7 @@ export default function App() {
                 />
               </div>
 
-              <PasswordInput
-                label="Password"
-                value={loginPassword}
-                onChange={setLoginPassword}
-                placeholder="Masukkan password"
-              />
+              <PasswordInput label="Password" onChange="{setLoginPassword}" placeholder="Masukkan password" value="{loginPassword}"/>
 
               <div className="flex justify-end">
                 <button
@@ -692,7 +704,7 @@ export default function App() {
                     role === 'worker' ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E5E5E5] text-[#525252]'
                   }`}
                 >
-                  <User className="w-3.5 h-3.5" /> Pencari Kerja
+                  <User className="w-3.5 h-3.5"/> Pencari Kerja
                 </button>
                 <button
                   type="button"
@@ -701,7 +713,7 @@ export default function App() {
                     role === 'company' ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E5E5E5] text-[#525252]'
                   }`}
                 >
-                  <Building2 className="w-3.5 h-3.5" /> Mitra Bisnis
+                  <Building2 className="w-3.5 h-3.5"/> Mitra Bisnis
                 </button>
               </div>
 
@@ -739,8 +751,8 @@ export default function App() {
                 </>
               )}
 
-              <PasswordInput label="Password" value={regForm.password} onChange={(v) => setRegForm({ ...regForm, password: v })} placeholder="Minimal 6 karakter" />
-              <PasswordInput label="Konfirmasi Password" value={regForm.confirmPassword} onChange={(v) => setRegForm({ ...regForm, confirmPassword: v })} placeholder="Ulangi password" />
+              <PasswordInput label="Password" onChange="{(v)" value="{regForm.password}"> setRegForm({ ...regForm, password: v })} placeholder="Minimal 6 karakter" />
+              <PasswordInput label="Konfirmasi Password" onChange="{(v)" value="{regForm.confirmPassword}"> setRegForm({ ...regForm, confirmPassword: v })} placeholder="Ulangi password" />
               <input placeholder="Kode referral (opsional)" value={regForm.referralCode} onChange={(e) => setRegForm({ ...regForm, referralCode: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
 
               <button type="submit" className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold">
@@ -769,7 +781,6 @@ export default function App() {
     )
   }
 
-  // ==================== MAIN APP ====================
   const heroShift = filteredShifts[0] || data.shifts[0]
   const pendingApprovals = data.bookings.filter((b) => b.status === 'waiting_approval')
 
@@ -781,15 +792,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-[#F7F7F7]/95 backdrop-blur-sm border-b border-[#E5E5E5]/70">
         <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <LokaMark size={26} />
+            <LokaMark size="{26}"/>
             <div>
               <p className="text-[10px] font-semibold text-[#737373] leading-none">Shift di sekitar</p>
               <p className="text-xs font-extrabold text-[#111111] flex items-center gap-0.5 mt-0.5">
-                <MapPin className="w-3 h-3 text-[#FF621E]" /> Jakarta Selatan <ChevronDown className="w-3 h-3" />
+                <MapPin className="w-3 h-3 text-[#FF621E]"/> Jakarta Selatan <ChevronDown className="w-3 h-3"/>
               </p>
             </div>
           </div>
@@ -810,7 +820,7 @@ export default function App() {
               className="w-8 h-8 rounded-full bg-white border border-[#E5E5E5] flex items-center justify-center relative"
               aria-label="Notifikasi"
             >
-              <Bell className="w-4 h-4 text-[#111111]" />
+              <Bell className="w-4 h-4 text-[#111111]"/>
               <span className="w-2 h-2 rounded-full bg-[#FF621E] absolute top-1.5 right-1.5" />
             </button>
           </div>
@@ -818,7 +828,6 @@ export default function App() {
       </header>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-5">
-        {/* ==================== WORKER: HOME ==================== */}
         {role === 'worker' && activeTab === 'home' && (
           <>
             <div>
@@ -831,10 +840,9 @@ export default function App() {
               </p>
             </div>
 
-            {/* Search + Filter */}
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#737373] absolute left-4 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#737373] absolute left-4 top-1/2 -translate-y-1/2"/>
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -848,11 +856,10 @@ export default function App() {
                 className="w-11 h-11 rounded-full bg-[#111111] text-white flex items-center justify-center shrink-0"
                 aria-label="Filter"
               >
-                <SlidersHorizontal className="w-4 h-4" />
+                <SlidersHorizontal className="w-4 h-4"/>
               </button>
             </div>
 
-            {/* This Week Calendar Strip */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-extrabold text-[#111111]">Minggu ini</h2>
@@ -861,7 +868,7 @@ export default function App() {
                   onClick={() => setActiveTab('schedule')}
                   className="text-[11px] font-bold text-[#737373] flex items-center gap-1"
                 >
-                  <Calendar className="w-3.5 h-3.5" /> Kalender penuh
+                  <Calendar className="w-3.5 h-3.5"/> Kalender penuh
                 </button>
               </div>
               <div className="grid grid-cols-6 gap-1.5">
@@ -872,8 +879,14 @@ export default function App() {
                       key={d.key}
                       type="button"
                       onClick={() => setSelectedDay(d.key)}
-                      className={`py-2.5 rounded-2xl flex flex-col items-center border transition tabular-nums ${ active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]' }`} > <span className={`text-[10px] font-semibold ${active ? 'text-white/75' : 'text-[#737373]'}`}>
-                        {d.label === 'Hari ini' ? 'Kamis' : d.label}
+                      className={`py-2.5 rounded-2xl flex flex-col items-center border transition tabular-nums ${
+                        active
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-white text-[#111111] border-[#E5E5E5]'
+                      }`}
+                    >
+                      <span className={`text-[10px] font-semibold ${active ? 'text-white/75' : 'text-[#737373]'}`}>
+                        {d.label}
                       </span>
                       <span className="text-base font-extrabold leading-tight mt-0.5">{d.num}</span>
                       <span
@@ -889,7 +902,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Orange Ticket Hero Card */}
             {heroShift && (
               <div
                 onClick={() => setSelectedShift(heroShift)}
@@ -899,7 +911,7 @@ export default function App() {
                   <div className="space-y-2 flex-1">
                     <div className="flex flex-wrap gap-1.5">
                       <span className="bg-[#111111] text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {heroShift.startsIn}
+                        <Clock className="w-3 h-3"/> {heroShift.startsIn}
                       </span>
                       <span className="bg-white/25 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
                         {heroShift.spotsRemaining} slot tersisa
@@ -908,12 +920,12 @@ export default function App() {
                     <div>
                       <h3 className="text-xl font-extrabold leading-tight">{heroShift.title}</h3>
                       <p className="text-xs text-white/90 flex items-center gap-1 mt-1">
-                        <MapPin className="w-3 h-3" /> {heroShift.companyName} • {heroShift.city}
+                        <MapPin className="w-3 h-3"/> {heroShift.companyName} • {heroShift.city}
                       </p>
                     </div>
                   </div>
                   <div className="w-16 h-16 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
-                    <Briefcase className="w-7 h-7 text-white" />
+                    <Briefcase className="w-7 h-7 text-white"/>
                   </div>
                 </div>
 
@@ -935,13 +947,12 @@ export default function App() {
                     }}
                     className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-extrabold flex items-center gap-1"
                   >
-                    Ambil <ArrowUpRight className="w-3.5 h-3.5" />
+                    Ambil <ArrowUpRight className="w-3.5 h-3.5"/>
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Dark Earnings Card (Persis Referensi) */}
             <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-white/90">Pendapatan Malam Ini</h3>
@@ -950,7 +961,6 @@ export default function App() {
                 </span>
               </div>
               <div className="flex items-center gap-5">
-                {/* Circular Ring */}
                 <div className="relative w-28 h-28 rounded-full border-[8px] border-white/10 flex flex-col items-center justify-center shrink-0">
                   <div className="absolute inset-[-8px] rounded-full border-[8px] border-[#FF621E] border-b-transparent border-l-transparent -rotate-45" />
                   <span className="text-lg font-extrabold tabular-nums">Rp 300rb</span>
@@ -959,7 +969,7 @@ export default function App() {
                 <div className="space-y-2.5 flex-1 tabular-nums text-xs">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
-                      <Briefcase className="w-3.5 h-3.5 text-[#FF621E]" />
+                      <Briefcase className="w-3.5 h-3.5 text-[#FF621E]"/>
                     </div>
                     <div>
                       <div className="font-extrabold">24</div>
@@ -968,7 +978,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
-                      <MapPin className="w-3.5 h-3.5 text-[#FF621E]" />
+                      <MapPin className="w-3.5 h-3.5 text-[#FF621E]"/>
                     </div>
                     <div>
                       <div className="font-extrabold">12</div>
@@ -977,7 +987,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
-                      <Wallet className="w-3.5 h-3.5 text-[#FF621E]" />
+                      <Wallet className="w-3.5 h-3.5 text-[#FF621E]"/>
                     </div>
                     <div>
                       <div className="font-extrabold">Rp 52rb</div>
@@ -988,7 +998,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Category Pills with Counts */}
             <div className="flex gap-2 overflow-x-auto pb-1">
               {CATEGORIES.map((cat) => {
                 const active = selectedCategory === cat
@@ -997,7 +1006,14 @@ export default function App() {
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border flex items-center gap-1.5 ${ active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]' }`} > {cat} <span className={`text-[10px] tabular-nums ${active ? 'text-[#FF621E]' : 'text-[#737373]'}`}>
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-white text-[#111111] border-[#E5E5E5]'
+                    }`}
+                  >
+                    {cat}
+                    <span className={`text-[10px] tabular-nums ${active ? 'text-[#FF621E]' : 'text-[#737373]'}`}>
                       {categoryCounts[cat] || 0}
                     </span>
                   </button>
@@ -1005,7 +1021,6 @@ export default function App() {
               })}
             </div>
 
-            {/* Shift List with Descriptions */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold">Shift di dekatmu</h2>
@@ -1028,7 +1043,7 @@ export default function App() {
                       </p>
                     </div>
                     <div className="w-8 h-8 rounded-full bg-[#F7F7F7] flex items-center justify-center">
-                      <ArrowUpRight className="w-4 h-4 text-[#111111]" />
+                      <ArrowUpRight className="w-4 h-4 text-[#111111]"/>
                     </div>
                   </div>
                   <p className="text-xs text-[#525252] line-clamp-2 leading-relaxed">
@@ -1036,7 +1051,7 @@ export default function App() {
                   </p>
                   <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] text-xs tabular-nums">
                     <span className="font-semibold text-[#525252] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> {shift.startTime}–{shift.endTime}
+                      <Clock className="w-3.5 h-3.5"/> {shift.startTime}–{shift.endTime}
                     </span>
                     <span className="font-extrabold text-[#111111]">{formatRp(shift.grossPay)}</span>
                   </div>
@@ -1046,7 +1061,6 @@ export default function App() {
           </>
         )}
 
-        {/* ==================== WORKER: SCHEDULE ==================== */}
         {role === 'worker' && activeTab === 'schedule' && (
           <div className="space-y-3">
             <h2 className="text-xl font-extrabold">Jadwal Shift Saya</h2>
@@ -1095,7 +1109,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ==================== COMPANY: DASHBOARD ==================== */}
         {role === 'company' && activeTab === 'home' && (
           <div className="space-y-4">
             <div>
@@ -1122,14 +1135,14 @@ export default function App() {
                   onClick={() => setWalletModal({ type: 'deposit', owner: 'company' })}
                   className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
                 >
-                  <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit
+                  <ArrowDownLeft className="w-3.5 h-3.5"/> Deposit
                 </button>
                 <button
                   type="button"
                   onClick={() => setWalletModal({ type: 'withdraw', owner: 'company' })}
                   className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
                 >
-                  <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
+                  <ArrowUpRight className="w-3.5 h-3.5"/> Withdraw
                 </button>
               </div>
             </div>
@@ -1150,7 +1163,7 @@ export default function App() {
                       onClick={() => handleCompanyApprovePayment(bk)}
                       className="px-3 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold flex items-center gap-1"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
+                      <CheckCircle2 className="w-3.5 h-3.5"/> Setujui
                     </button>
                   </div>
                 ))
@@ -1159,7 +1172,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ==================== COMPANY: POST SHIFT ==================== */}
         {role === 'company' && activeTab === 'post' && (
           <form onSubmit={handleCreateShift} className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-3">
             <h2 className="text-lg font-extrabold">Pasang Lowongan Shift</h2>
@@ -1188,7 +1200,6 @@ export default function App() {
           </form>
         )}
 
-        {/* ==================== SHARED: MESSAGES ==================== */}
         {activeTab === 'messages' && (
           <div className="space-y-3">
             <h2 className="text-xl font-extrabold">Pesan</h2>
@@ -1214,10 +1225,8 @@ export default function App() {
           </div>
         )}
 
-        {/* ==================== SHARED: RICH PROFILE ==================== */}
         {activeTab === 'profile' && (
           <div className="space-y-4">
-            {/* Profile Hero Card */}
             <div className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-4">
               <div className="flex items-start gap-3.5">
                 <div className="w-16 h-16 rounded-2xl bg-[#111111] text-white font-extrabold text-xl flex items-center justify-center shrink-0">
@@ -1229,11 +1238,11 @@ export default function App() {
                   </h2>
                   <p className="text-xs text-[#737373]">
                     {role === 'worker'
-                      ? `${data.workerProfile.city} •${data.workerProfile.gender}`
-                      : `${data.companyProfile.category} •${data.companyProfile.city}`}
+                      ? `${data.workerProfile.city} • ${data.workerProfile.gender}`
+                      : `${data.companyProfile.category} • ${data.companyProfile.city}`}
                   </p>
                   <div className="flex items-center gap-1 mt-1 text-xs font-bold tabular-nums">
-                    <Star className="w-3.5 h-3.5 text-[#FF621E] fill-[#FF621E]" />
+                    <Star className="w-3.5 h-3.5 text-[#FF621E] fill-[#FF621E]"/>
                     <span>{role === 'worker' ? data.workerProfile.rating : data.companyProfile.rating}</span>
                     <span className="text-[#737373] font-medium">
                       ({role === 'worker' ? data.workerProfile.reviewCount : data.companyProfile.reviewCount} ulasan)
@@ -1246,7 +1255,7 @@ export default function App() {
                   className="p-2 rounded-full border border-[#E5E5E5] text-[#737373]"
                   aria-label="Keluar"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-4 h-4"/>
                 </button>
               </div>
 
@@ -1254,7 +1263,6 @@ export default function App() {
                 {role === 'worker' ? data.workerProfile.bio : data.companyProfile.bio}
               </p>
 
-              {/* 3 Stats Grid */}
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E5E5E5] text-center tabular-nums">
                 <div>
                   <div className="text-base font-extrabold">
@@ -1266,18 +1274,97 @@ export default function App() {
                 </div>
                 <div>
                   <div className="text-base font-extrabold">
-                    {role === 'worker' ? `${data.workerProfile.attendanceRate}\%` : data.companyProfile.totalHired} </div> <div className="text-[10px] text-[#737373]"> {role === 'worker' ? 'Kehadiran' : 'Pekerja'} </div> </div> <div> <div className="text-base font-extrabold text-[#FF621E]"> {role === 'worker' ? 'Rp 3,4jt' : data.companyProfile.rating} </div> <div className="text-[10px] text-[#737373]"> {role === 'worker' ? 'Total Cuan' : 'Rating'} </div> </div> </div> </div>  {/* Wallet Card */} <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3"> <div className="flex justify-between items-start"> <div> <p className="text-xs text-white/60">Saldo Aktif</p> <p className="text-2xl font-extrabold tabular-nums mt-0.5"> {formatRp(role === 'worker' ? data.workerBalanceActive : data.companyBalanceActive)} </p> </div> <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]"> {role === 'worker' ? 'WD -3\%' : 'Dep +1,5\% \vert{} WD -1,5\%'} </span> </div> <p className="text-xs text-white/70 tabular-nums"> Saldo Proses: <strong className="text-white">{formatRp(role === 'worker' ? data.workerBalanceProcess : data.companyBalanceProcess)}</strong> </p> <div className="grid grid-cols-2 gap-2 pt-1"> <button type="button" onClick={() => setWalletModal({ type: 'deposit', owner: role })} className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1" > <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit </button> <button type="button" onClick={() => setWalletModal({ type: 'withdraw', owner: role })} className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1" > <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw </button> </div> </div>  {/* Worker Skills / Company Address */} <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5"> <h3 className="text-sm font-extrabold flex items-center gap-1.5"> <FileText className="w-4 h-4 text-[#FF621E]" /> {role === 'worker' ? 'Keahlian & Posisi' : 'Informasi Usaha'} </h3> {role === 'worker' ? ( <div className="flex flex-wrap gap-1.5"> {data.workerProfile.skills.map((sk) => ( <span key={sk} className="px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-xs font-bold"> {sk} </span> ))} </div> ) : ( <div className="text-xs text-[#525252] space-y-1"> <p><strong>PIC:</strong> {data.companyProfile.pic}</p> <p><strong>WA:</strong> {data.companyProfile.phone}</p> <p><strong>Alamat:</strong> {data.companyProfile.address}</p> </div> )} </div>  {/* Mutation History */} <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5"> <h3 className="text-sm font-extrabold">Riwayat Mutasi Terbaru</h3> {data.ledger.filter((l) => l.owner === role).slice(0, 4).map((tx) => ( <div key={tx.id} className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums"> <div> <p className="font-bold text-[#111111]">{tx.note}</p> <p className="text-[10px] text-[#737373]">{tx.createdAt}</p> </div> <span className={`font-extrabold ${tx.type === 'withdraw' || tx.type === 'lock' ? 'text-[#111111]' : 'text-[#FF621E]'}`}>
+                    {role === 'worker' ? `${data.workerProfile.attendanceRate}%` : data.companyProfile.totalHired}
+                  </div>
+                  <div className="text-[10px] text-[#737373]">
+                    {role === 'worker' ? 'Kehadiran' : 'Pekerja'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-base font-extrabold text-[#FF621E]">
+                    {role === 'worker' ? 'Rp 3,4jt' : data.companyProfile.rating}
+                  </div>
+                  <div className="text-[10px] text-[#737373]">
+                    {role === 'worker' ? 'Total Cuan' : 'Rating'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-xs text-white/60">Saldo Aktif</p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">
+                    {formatRp(role === 'worker' ? data.workerBalanceActive : data.companyBalanceActive)}
+                  </p>
+                </div>
+                <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]">
+                  {role === 'worker' ? 'WD -3%' : 'Dep +1,5% | WD -1,5%'}
+                </span>
+              </div>
+              <p className="text-xs text-white/70 tabular-nums">
+                Saldo Proses: <strong className="text-white">{formatRp(role === 'worker' ? data.workerBalanceProcess : data.companyBalanceProcess)}</strong>
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWalletModal({ type: 'deposit', owner: role })}
+                  className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5"/> Deposit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWalletModal({ type: 'withdraw', owner: role })}
+                  className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5"/> Withdraw
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-[#FF621E]"/>
+                {role === 'worker' ? 'Keahlian & Posisi' : 'Informasi Usaha'}
+              </h3>
+              {role === 'worker' ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {data.workerProfile.skills.map((sk) => (
+                    <span key={sk} className="px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-xs font-bold">
+                      {sk}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-[#525252] space-y-1">
+                  <p><strong>PIC:</strong> {data.companyProfile.pic}</p>
+                  <p><strong>WA:</strong> {data.companyProfile.phone}</p>
+                  <p><strong>Alamat:</strong> {data.companyProfile.address}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold">Riwayat Mutasi Terbaru</h3>
+              {data.ledger.filter((l) => l.owner === role).slice(0, 4).map((tx) => (
+                <div key={tx.id} className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums">
+                  <div>
+                    <p className="font-bold text-[#111111]">{tx.note}</p>
+                    <p className="text-[10px] text-[#737373]">{tx.createdAt}</p>
+                  </div>
+                  <span className={`font-extrabold ${tx.type === 'withdraw' || tx.type === 'lock' ? 'text-[#111111]' : 'text-[#FF621E]'}`}>
                     {tx.type === 'withdraw' || tx.type === 'lock' ? '-' : '+'}{formatRp(tx.net)}
                   </span>
                 </div>
               ))}
             </div>
 
-            {/* Reviews */}
             <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]" /> Ulasan &amp; Rating
+                  <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]"/> Ulasan &amp; Rating
                 </h3>
                 <button
                   type="button"
@@ -1301,7 +1388,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Bottom Floating Pill Navigation (4 Tabs, Persis Referensi) */}
       <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm bg-[#111111] text-white rounded-full p-1.5 flex items-center justify-between z-40">
         {role === 'worker' ? (
           <>
@@ -1322,7 +1408,7 @@ export default function App() {
                     active ? 'bg-[#FF621E] text-white px-4 flex-[1.4]' : 'text-white/65 flex-1'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4"/>
                   {active && <span>{item.label}</span>}
                 </button>
               )
@@ -1347,7 +1433,7 @@ export default function App() {
                     active ? 'bg-[#FF621E] text-white px-4 flex-[1.5]' : 'text-white/65 flex-1'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4"/>
                   {active && <span>{item.label}</span>}
                 </button>
               )
@@ -1356,7 +1442,6 @@ export default function App() {
         )}
       </nav>
 
-      {/* Shift Detail Drawer */}
       {selectedShift && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center p-3">
           <div className="w-full max-w-md bg-white rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
@@ -1367,7 +1452,7 @@ export default function App() {
                 <p className="text-xs text-[#737373]">{selectedShift.companyName} • {selectedShift.city}</p>
               </div>
               <button type="button" onClick={() => setSelectedShift(null)} className="p-2 rounded-full bg-[#F7F7F7]">
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4"/>
               </button>
             </div>
 
@@ -1415,7 +1500,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Wallet Modal */}
       {walletModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
           <form onSubmit={handleWalletSubmit} className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3">
@@ -1423,7 +1507,7 @@ export default function App() {
               <h3 className="font-extrabold text-base capitalize">
                 {walletModal.type} {walletModal.owner === 'worker' ? 'Pekerja' : 'Mitra'}
               </h3>
-              <button type="button" onClick={() => setWalletModal(null)}><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setWalletModal(null)}><X className="w-4 h-4"/></button>
             </div>
             <input type="number" min="10000" step="1000" required value={walletAmount} onChange={(e) => setWalletAmount(e.target.value)} className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm tabular-nums" />
             {(() => {
@@ -1465,13 +1549,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Review Modal */}
       {reviewModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
           <form onSubmit={handleReviewSubmit} className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="font-extrabold text-base">Beri Ulasan &amp; Rating</h3>
-              <button type="button" onClick={() => setReviewModal(null)}><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setReviewModal(null)}><X className="w-4 h-4"/></button>
             </div>
             <div className="flex gap-2 justify-center">
               {[1, 2, 3, 4, 5].map((num) => (

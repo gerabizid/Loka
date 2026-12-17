@@ -1,26 +1,42 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Bell,
+  Briefcase,
   Building2,
+  Calendar,
   CalendarCheck2,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Eye,
   EyeOff,
+  FileText,
   LogOut,
   MapPin,
+  MessageSquare,
   PlusCircle,
   Search,
+  SlidersHorizontal,
   Star,
   User,
   Wallet,
   X,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Clock,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
-const STORAGE_KEY = 'loka_vite_state_v1'
-const CATEGORIES = ['Café', 'Restaurant', 'Clothing', 'Event', 'Retail', 'Lainnya']
+const STORAGE_KEY = 'loka_vite_v2'
+const CATEGORIES = ['Semua', 'Restoran', 'Café', 'Clothing', 'Event', 'Retail']
+
+const WEEK_DAYS = [
+  { key: '2026-12-18', label: 'Hari ini', num: '18', count: 24 },
+  { key: '2026-12-19', label: 'Sab', num: '19', count: 15 },
+  { key: '2026-12-20', label: 'Min', num: '20', count: 9 },
+  { key: '2026-12-21', label: 'Sen', num: '21', count: 21 },
+  { key: '2026-12-22', label: 'Sel', num: '22', count: 7 },
+  { key: '2026-12-23', label: 'Rab', num: '23', count: 12 },
+]
 
 const LokaMark = ({ squircle = false, size = 32 }) => {
   if (squircle) {
@@ -38,68 +54,139 @@ const LokaMark = ({ squircle = false, size = 32 }) => {
   )
 }
 
+const formatRp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID')
+
 const INITIAL_DATA = {
+  workerProfile: {
+    name: 'Dimas Pratama',
+    city: 'Jakarta Selatan',
+    phone: '0812-8890-1122',
+    gender: 'Laki-laki',
+    birthDate: '2001-05-14',
+    bio: 'Pekerja shift berpengalaman di F&B, kasir, dan event. Disiplin waktu dan cepat beradaptasi dengan tim baru.',
+    skills: ['Barista', 'Kasir POS', 'Server Resto', 'Display Toko'],
+    completedShifts: 18,
+    attendanceRate: 98,
+    totalEarned: 3420000,
+    rating: 4.9,
+    reviewCount: 16,
+  },
+  companyProfile: {
+    name: 'Kopi Senja Kemang',
+    category: 'Café',
+    city: 'Jakarta Selatan',
+    address: 'Jl. Kemang Raya No. 45, Bangka',
+    pic: 'Raka Wijaya',
+    phone: '0811-7766-5544',
+    bio: 'Kedai kopi & eatery dengan jam ramai sore hingga malam. Suasana kerja suportif dan pembayaran shift cepat disetujui.',
+    totalShiftsPosted: 42,
+    totalHired: 86,
+    rating: 4.8,
+    reviewCount: 31,
+  },
   workerBalanceActive: 350000,
   workerBalanceProcess: 0,
-  companyBalanceActive: 1500000,
-  companyBalanceProcess: 220000,
-  workerRating: 4.9,
-  companyRating: 4.8,
+  companyBalanceActive: 1800000,
+  companyBalanceProcess: 300000,
   shifts: [
     {
       id: 'sh-1',
-      title: 'Barista & Kasir Sore',
-      companyName: 'Kopi Senja Kemang',
-      category: 'Café',
-      city: 'Jakarta Selatan',
-      date: '2026-12-17',
-      startTime: '16:00',
-      endTime: '21:00',
-      grossPay: 220000,
-      spotsTotal: 3,
+      title: 'Prasmanan & Waiter Malam',
+      companyName: 'Dapur Nusantara SCBD',
+      category: 'Restoran',
+      city: 'SCBD • 1,2 km',
+      date: '2026-12-18',
+      startsIn: 'Mulai dalam 2j',
+      startTime: '18:00',
+      endTime: '23:00',
+      hourlyPay: 60000,
+      grossPay: 300000,
+      spotsTotal: 4,
       spotsRemaining: 2,
-      notes: 'Pakaian rapi hitam, sepatu tertutup. Briefing 15 menit sebelum mulai.',
+      description:
+        'Membantu penyajian meja tamu, membersihkan area makan, dan koordinasi pesanan dengan tim dapur pada jam makan malam.',
+      requirements: 'Kemeja hitam polos, celana bahan gelap, sepatu tertutup, datang 15 menit lebih awal untuk briefing.',
+      perks: ['Makan malam kru 1x', 'Air mineral bebas', 'Parkir gratis'],
+      avatarBg: 'bg-orange-100',
     },
     {
       id: 'sh-2',
-      title: 'Runner & Server Resto',
-      companyName: 'Dapur Nusantara SCBD',
-      category: 'Restaurant',
-      city: 'Jakarta Selatan',
-      date: '2026-12-17',
-      startTime: '17:00',
-      endTime: '22:00',
-      grossPay: 190000,
-      spotsTotal: 4,
-      spotsRemaining: 3,
-      notes: 'Disediakan makan kru 1x.',
+      title: 'Barista & Kasir Sore',
+      companyName: 'Kopi Senja Kemang',
+      category: 'Café',
+      city: 'Kemang • 2,4 km',
+      date: '2026-12-18',
+      startsIn: 'Mulai dalam 4j',
+      startTime: '16:00',
+      endTime: '21:00',
+      hourlyPay: 55000,
+      grossPay: 275000,
+      spotsTotal: 3,
+      spotsRemaining: 2,
+      description:
+        'Mengoperasikan mesin espresso dasar, menerima pesanan di kasir POS, dan menjaga kebersihan bar area depan.',
+      requirements: 'Pengalaman minimal 3 bulan di F&B / kasir, ramah, dan terbiasa memakai sistem POS.',
+      perks: ['Minuman kopi 1 cup', 'Ruang istirahat AC'],
+      avatarBg: 'bg-neutral-200',
     },
     {
       id: 'sh-3',
-      title: 'Crew Display & Stok',
+      title: 'Crew Display & Stok Weekend',
       companyName: 'Rupa Sandang Blok M',
       category: 'Clothing',
-      city: 'Jakarta Selatan',
-      date: '2026-12-18',
+      city: 'Blok M • 3,1 km',
+      date: '2026-12-19',
+      startsIn: 'Besok siang',
       startTime: '13:00',
       endTime: '18:00',
-      grossPay: 170000,
+      hourlyPay: 45000,
+      grossPay: 225000,
       spotsTotal: 2,
       spotsRemaining: 1,
-      notes: 'Bantu display katalog akhir pekan & cek stok ukuran.',
+      description:
+        'Membantu merapikan display pakaian, melipat stok ukuran baru, dan melayani pertanyaan pelanggan di lantai penjualan.',
+      requirements: 'Berpenampilan rapi, komunikatif, dan bersedia berdiri selama jam operasional.',
+      perks: ['Snack & minum', 'Bonus lembur jika ada'],
+      avatarBg: 'bg-amber-100',
     },
   ],
   bookings: [],
+  messages: [
+    {
+      id: 'msg-1',
+      sender: 'Dapur Nusantara SCBD',
+      preview: 'Halo! Untuk briefing hari ini kumpul di pintu samping jam 17:45 ya.',
+      time: '15:40',
+      unread: 1,
+    },
+    {
+      id: 'msg-2',
+      sender: 'Kopi Senja Kemang',
+      preview: 'Terima kasih untuk shift kemarin, rating bintang 5 sudah kami kirim!',
+      time: 'Kemarin',
+      unread: 0,
+    },
+  ],
   ledger: [
     {
       id: 'tx-1',
+      owner: 'worker',
+      type: 'release',
+      gross: 250000,
+      fee: 0,
+      net: 250000,
+      note: 'Pembayaran disetujui: Barista Pagi',
+      createdAt: '16 Des 2026',
+    },
+    {
+      id: 'tx-2',
       owner: 'company',
       type: 'deposit',
-      gross: 1500000,
-      fee: 22500,
-      net: 1500000,
-      note: 'Deposit awal (+1,5% biaya layanan)',
-      createdAt: '17 Des 2026',
+      gross: 1800000,
+      fee: 27000,
+      net: 1827000,
+      note: 'Deposit mitra (+1,5% biaya layanan)',
+      createdAt: '16 Des 2026',
     },
   ],
   reviews: [
@@ -108,7 +195,7 @@ const INITIAL_DATA = {
       target: 'worker',
       fromName: 'Kopi Senja Kemang',
       rating: 5,
-      comment: 'Datang tepat waktu, kerja rapi dan cepat tanggap.',
+      comment: 'Datang tepat waktu, kerja rapi, ramah ke pelanggan, dan cepat tanggap.',
       date: '14 Des 2026',
     },
     {
@@ -116,13 +203,11 @@ const INITIAL_DATA = {
       target: 'company',
       fromName: 'Dimas Pratama',
       rating: 5,
-      comment: 'Arahan jelas, pembayaran cepat disetujui setelah shift selesai.',
+      comment: 'Arahan jelas dari awal, tim ramah, pembayaran cepat disetujui begitu shift selesai.',
       date: '14 Des 2026',
     },
   ],
 }
-
-const formatRp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID')
 
 function PasswordInput({ label, value, onChange, placeholder, required = true }) {
   const [show, setShow] = useState(false)
@@ -142,7 +227,7 @@ function PasswordInput({ label, value, onChange, placeholder, required = true })
           type="button"
           onClick={() => setShow((s) => !s)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-[#737373] hover:text-[#111111]"
-          aria-label="Tampilkan atau sembunyikan password"
+          aria-label="Tampilkan password"
         >
           {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
@@ -161,18 +246,29 @@ export default function App() {
     }
   })
 
-  // Auth & Navigation
   const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [authView, setAuthView] = useState('login') // login | register | forgot
+  const [authView, setAuthView] = useState('login')
   const [role, setRole] = useState('worker') // worker | company
   const [activeTab, setActiveTab] = useState('home')
   const [toast, setToast] = useState('')
+
+  // Search & Filter
+  const [search, setSearch] = useState('')
+  const [selectedDay, setSelectedDay] = useState('2026-12-18')
+  const [selectedCategory, setSelectedCategory] = useState('Semua')
+
+  // Modals & Drawers
+  const [selectedShift, setSelectedShift] = useState(null)
+  const [walletModal, setWalletModal] = useState(null)
+  const [walletAmount, setWalletAmount] = useState('100000')
+  const [reviewModal, setReviewModal] = useState(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
 
   // Auth Forms
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [forgotEmail, setForgotEmail] = useState('')
-
   const [regForm, setRegForm] = useState({
     fullName: '',
     email: '',
@@ -190,15 +286,6 @@ export default function App() {
     referralCode: '',
   })
 
-  // Filters & Modals
-  const [search, setSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState('Semua')
-  const [walletModal, setWalletModal] = useState(null) // null | { type: 'deposit' | 'withdraw', owner: 'worker' | 'company' }
-  const [walletAmount, setWalletAmount] = useState('100000')
-  const [reviewModal, setReviewModal] = useState(null) // null | { target: 'worker' | 'company', fromName: string }
-  const [reviewRating, setReviewRating] = useState(5)
-  const [reviewComment, setReviewComment] = useState('')
-
   // Company Post Shift Form
   const [shiftForm, setShiftForm] = useState({
     title: '',
@@ -206,9 +293,10 @@ export default function App() {
     date: '2026-12-18',
     startTime: '16:00',
     endTime: '21:00',
-    grossPay: '200000',
+    grossPay: '250000',
     spots: '2',
-    notes: '',
+    description: '',
+    requirements: '',
   })
 
   useEffect(() => {
@@ -233,6 +321,14 @@ export default function App() {
     })
   }, [data.shifts, selectedCategory, search])
 
+  const categoryCounts = useMemo(() => {
+    const map = { Semua: data.shifts.length }
+    data.shifts.forEach((s) => {
+      map[s.category] = (map[s.category] || 0) + 1
+    })
+    return map
+  }, [data.shifts])
+
   const handleLogin = async (e) => {
     e.preventDefault()
     if (isSupabaseConfigured) {
@@ -255,9 +351,7 @@ export default function App() {
     if (role === 'company' && regForm.category === 'Lainnya' && !regForm.customCategory.trim()) {
       return notify('Tulis kategori usaha kamu terlebih dahulu.')
     }
-
-    const finalCategory =
-      regForm.category === 'Lainnya' ? regForm.customCategory.trim() : regForm.category
+    const finalCat = regForm.category === 'Lainnya' ? regForm.customCategory.trim() : regForm.category
 
     if (isSupabaseConfigured) {
       const { data: authData, error } = await supabase.auth.signUp({
@@ -275,7 +369,7 @@ export default function App() {
           gender: role === 'worker' ? regForm.gender : null,
           birth_date: role === 'worker' ? regForm.birthDate : null,
           company_name: role === 'company' ? regForm.companyName : null,
-          business_category: role === 'company' ? finalCategory : null,
+          business_category: role === 'company' ? finalCat : null,
           address: role === 'company' ? regForm.address : null,
           city: role === 'company' ? regForm.city : null,
           pic_name: role === 'company' ? regForm.picName : null,
@@ -283,19 +377,17 @@ export default function App() {
         })
       }
     }
-
     setIsLoggedIn(true)
     setActiveTab('home')
-    notify(`Pendaftaran ${role === 'worker' ? 'Pencari Kerja' : 'Mitra Bisnis'} berhasil.`)
+    notify('Pendaftaran berhasil!')
   }
 
   const handleBookShift = (shift) => {
     if (data.bookings.some((b) => b.shiftId === shift.id && b.status !== 'cancelled')) {
       return notify('Shift ini sudah kamu ambil.')
     }
-    if (shift.spotsRemaining <= 0) {
-      return notify('Slot shift sudah penuh.')
-    }
+    if (shift.spotsRemaining <= 0) return notify('Slot shift sudah penuh.')
+
     setData((prev) => ({
       ...prev,
       workerBalanceProcess: prev.workerBalanceProcess + shift.grossPay,
@@ -310,12 +402,13 @@ export default function App() {
           companyName: shift.companyName,
           timeRange: `${shift.startTime}–${shift.endTime}`,
           grossPay: shift.grossPay,
-          status: 'booked', // booked | waiting_approval | approved
+          status: 'booked',
         },
         ...prev.bookings,
       ],
     }))
-    notify('Shift berhasil diambil & masuk Jadwal.')
+    setSelectedShift(null)
+    notify('Shift diambil & masuk ke tab Jadwal.')
   }
 
   const handleWorkerFinishShift = (bookingId) => {
@@ -325,7 +418,7 @@ export default function App() {
         b.id === bookingId ? { ...b, status: 'waiting_approval' } : b
       ),
     }))
-    notify('Pengajuan selesai dikirim. Menunggu Persetujuan Mitra.')
+    notify('Shift selesai. Menunggu Persetujuan Mitra.')
   }
 
   const handleCompanyApprovePayment = (booking) => {
@@ -334,6 +427,11 @@ export default function App() {
       workerBalanceProcess: Math.max(0, prev.workerBalanceProcess - booking.grossPay),
       workerBalanceActive: prev.workerBalanceActive + booking.grossPay,
       companyBalanceProcess: Math.max(0, prev.companyBalanceProcess - booking.grossPay),
+      workerProfile: {
+        ...prev.workerProfile,
+        completedShifts: prev.workerProfile.completedShifts + 1,
+        totalEarned: prev.workerProfile.totalEarned + booking.grossPay,
+      },
       bookings: prev.bookings.map((b) =>
         b.id === booking.id ? { ...b, status: 'approved' } : b
       ),
@@ -351,7 +449,7 @@ export default function App() {
         ...prev.ledger,
       ],
     }))
-    notify('Pembayaran disetujui. Dana cair ke Saldo Aktif pekerja.')
+    notify('Pembayaran disetujui & cair ke Saldo Aktif pekerja.')
   }
 
   const handleCreateShift = (e) => {
@@ -359,31 +457,37 @@ export default function App() {
     const gross = Math.max(50000, Number(shiftForm.grossPay) || 0)
     const spots = Math.max(1, Number(shiftForm.spots) || 1)
     const totalLock = gross * spots
-
     if (data.companyBalanceActive < totalLock) {
-      return notify('Saldo Aktif perusahaan tidak cukup. Silakan Deposit terlebih dahulu.')
+      return notify('Saldo Aktif perusahaan kurang. Silakan Deposit dahulu.')
     }
-
     const newShift = {
       id: 'sh-' + Date.now(),
       title: shiftForm.title,
-      companyName: regForm.companyName || 'Mitra Bisnis LOKA',
+      companyName: data.companyProfile.name,
       category: shiftForm.category,
-      city: regForm.city || 'Jakarta Selatan',
+      city: data.companyProfile.city,
       date: shiftForm.date,
+      startsIn: 'Baru tayang',
       startTime: shiftForm.startTime,
       endTime: shiftForm.endTime,
+      hourlyPay: Math.round(gross / 5),
       grossPay: gross,
       spotsTotal: spots,
       spotsRemaining: spots,
-      notes: shiftForm.notes || 'Info detail menyusul di pesan koordinasi.',
+      description: shiftForm.description || 'Membantu operasional shift sesuai arahan PIC di lokasi.',
+      requirements: shiftForm.requirements || 'Berpakaian rapi dan datang 15 menit sebelum mulai.',
+      perks: ['Air mineral', 'Pembayaran jelas'],
+      avatarBg: 'bg-neutral-200',
     }
-
     setData((prev) => ({
       ...prev,
       companyBalanceActive: prev.companyBalanceActive - totalLock,
       companyBalanceProcess: prev.companyBalanceProcess + totalLock,
       shifts: [newShift, ...prev.shifts],
+      companyProfile: {
+        ...prev.companyProfile,
+        totalShiftsPosted: prev.companyProfile.totalShiftsPosted + 1,
+      },
       ledger: [
         {
           id: 'tx-' + Date.now(),
@@ -392,108 +496,47 @@ export default function App() {
           gross: totalLock,
           fee: 0,
           net: totalLock,
-          note: `Dana proses shift: ${newShift.title} (${spots} slot)`,
-          createdAt: 'Hari ini',
-        },
-        ...prev.ledger,
-      ],
-    }))
-    setShiftForm({ ...shiftForm, title: '', notes: '' })
-    notify('Shift tayang & dana masuk ke Saldo Proses.')
-  }
-
-  const handleWalletSubmit = (e) => {
-    e.preventDefault()
-    const amt = Math.max(10000, Number(walletAmount) || 0)
-    const { type, owner } = walletModal
-
-    if (owner === 'worker') {
-      if (type === 'deposit') {
-        setData((prev) => ({
-          ...prev,
-          workerBalanceActive: prev.workerBalanceActive + amt,
-          ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'worker',
-              type: 'deposit',
-              gross: amt,
-              fee: 0,
-              net: amt,
-              note: 'Deposit saldo pekerja',
-              createdAt: 'Hari ini',
-            },
-            ...prev.ledger,
-          ],
-        }))
-        notify(`Deposit ${formatRp(amt)} berhasil.`)
+          note: `Saldo proses shift: ${newShift.title} (${spots} slot)`, createdAt: 'Hari ini', }, ...prev.ledger, ], })) setShiftForm({ ...shiftForm, title: '', description: '', requirements: '' }) setActiveTab('home') notify('Shift berhasil tayang & dana masuk ke Saldo Proses.') }  const handleWalletSubmit = (e) => { e.preventDefault() const amt = Math.max(10000, Number(walletAmount) \vert{}\vert{} 0) const { type, owner } = walletModal  if (owner === 'worker') { if (type === 'deposit') { setData((prev) => ({ ...prev, workerBalanceActive: prev.workerBalanceActive + amt, ledger: [ { id: 'tx-' + Date.now(), owner: 'worker', type: 'deposit', gross: amt, fee: 0, net: amt, note: 'Deposit saldo pekerja', createdAt: 'Hari ini' }, ...prev.ledger, ], })) notify(`Deposit ${formatRp(amt)} berhasil.`)
       } else {
-        if (amt > data.workerBalanceActive) return notify('Saldo Aktif tidak mencukupi.')
+        if (amt > data.workerBalanceActive) return notify('Saldo Aktif tidak cukup.')
         const fee = Math.round(amt * 0.03)
         const net = amt - fee
         setData((prev) => ({
           ...prev,
           workerBalanceActive: prev.workerBalanceActive - amt,
           ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'worker',
-              type: 'withdraw',
-              gross: amt,
-              fee,
-              net,
-              note: 'Withdraw pekerja (potongan -3%)',
-              createdAt: 'Hari ini',
-            },
+            { id: 'tx-' + Date.now(), owner: 'worker', type: 'withdraw', gross: amt, fee, net, note: 'Withdraw pekerja (potongan -3%)', createdAt: 'Hari ini' },
             ...prev.ledger,
           ],
         }))
-        notify(`Withdraw diproses. Bersih diterima: ${formatRp(net)}.`)
+        notify(`Withdraw diproses. Bersih diterima ${formatRp(net)}.`)
       }
     } else {
       if (type === 'deposit') {
         const fee = Math.round(amt * 0.015)
-        const totalBill = amt + fee
+        const total = amt + fee
         setData((prev) => ({
           ...prev,
           companyBalanceActive: prev.companyBalanceActive + amt,
           ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'company',
-              type: 'deposit',
-              gross: amt,
-              fee,
-              net: totalBill,
-              note: 'Deposit perusahaan (+1,5% biaya layanan)',
-              createdAt: 'Hari ini',
-            },
+            { id: 'tx-' + Date.now(), owner: 'company', type: 'deposit', gross: amt, fee, net: total, note: 'Deposit mitra (+1,5% biaya layanan)', createdAt: 'Hari ini' },
             ...prev.ledger,
           ],
         }))
-        notify(`Deposit ${formatRp(amt)} masuk (total bayar ${formatRp(totalBill)}).`)
+        notify(`Deposit masuk ${formatRp(amt)} (total bayar${formatRp(total)}).`)
       } else {
-        if (amt > data.companyBalanceActive) return notify('Saldo Aktif tidak mencukupi.')
+        if (amt > data.companyBalanceActive) return notify('Saldo Aktif tidak cukup.')
         const fee = Math.round(amt * 0.015)
         const net = amt - fee
         setData((prev) => ({
           ...prev,
           companyBalanceActive: prev.companyBalanceActive - amt,
           ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'company',
-              type: 'withdraw',
-              gross: amt,
-              fee,
-              net,
-              note: 'Withdraw perusahaan (potongan -1,5%)',
-              createdAt: 'Hari ini',
-            },
+            { id: 'tx-' + Date.now(), owner: 'company', type: 'withdraw', gross: amt, fee, net, note: 'Withdraw mitra (potongan -1,5%)', createdAt: 'Hari ini' },
             ...prev.ledger,
           ],
         }))
-        notify(`Withdraw diproses. Bersih diterima: ${formatRp(net)}.`)
+        notify(`Withdraw diproses. Bersih diterima ${formatRp(net)}.`)
       }
     }
     setWalletModal(null)
@@ -519,7 +562,7 @@ export default function App() {
     setReviewComment('')
     setReviewRating(5)
     setReviewModal(null)
-    notify('Ulasan & rating berhasil dikirim.')
+    notify('Ulasan & rating terkirim.')
   }
 
   // ==================== AUTH SCREEN ====================
@@ -531,21 +574,20 @@ export default function App() {
             {toast}
           </div>
         )}
-
-        <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-2xl p-6">
+        <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6">
           <div className="flex items-center gap-3 mb-5">
-            <LokaMark squircle size={42} />
+            <LokaMark squircle size={44} />
             <div>
               <h1 className="text-xl font-extrabold tracking-tight text-[#111111] leading-none">LOKA</h1>
               <p className="text-xs font-semibold text-[#737373] mt-0.5">Lowongan Kerja</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 bg-[#F7F7F7] p-1 rounded-xl border border-[#E5E5E5] mb-5">
+          <div className="grid grid-cols-2 bg-[#F7F7F7] p-1 rounded-full border border-[#E5E5E5] mb-5">
             <button
               type="button"
               onClick={() => setAuthView('login')}
-              className={`py-2 text-xs font-bold rounded-lg transition ${
+              className={`py-2 text-xs font-bold rounded-full transition ${
                 authView === 'login' ? 'bg-[#111111] text-white' : 'text-[#525252]'
               }`}
             >
@@ -554,7 +596,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAuthView('register')}
-              className={`py-2 text-xs font-bold rounded-lg transition ${
+              className={`py-2 text-xs font-bold rounded-full transition ${
                 authView === 'register' ? 'bg-[#111111] text-white' : 'text-[#525252]'
               }`}
             >
@@ -564,8 +606,18 @@ export default function App() {
 
           {authView === 'login' && (
             <form onSubmit={handleLogin} className="space-y-3.5">
+              <div>
+                <h2 className="text-2xl font-extrabold tracking-tight leading-tight">
+                  Cari shift cepat,<br />
+                  <span className="text-[#FF621E]">pembayaran jelas.</span>
+                </h2>
+                <p className="text-xs text-[#737373] mt-1">
+                  Masuk sebagai Pencari Kerja atau Mitra Bisnis dalam satu aplikasi.
+                </p>
+              </div>
+
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-[#111111]">Email</label>
+                <label className="block text-xs font-bold text-[#111111]">Email atau No. WA</label>
                 <input
                   type="email"
                   required
@@ -595,48 +647,49 @@ export default function App() {
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl bg-[#FF621E] text-white text-sm font-extrabold hover:opacity-95"
+                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
               >
                 Masuk
               </button>
 
-              <div className="pt-3 border-t border-[#E5E5E5] grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('worker')
-                    setIsLoggedIn(true)
-                    setActiveTab('home')
-                  }}
-                  className="py-2 rounded-xl border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
-                >
-                  Demo Pencari Kerja
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('company')
-                    setIsLoggedIn(true)
-                    setActiveTab('home')
-                  }}
-                  className="py-2 rounded-xl border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
-                >
-                  Demo Mitra Bisnis
-                </button>
+              <div className="pt-3 border-t border-[#E5E5E5] space-y-2">
+                <p className="text-[11px] font-semibold text-center text-[#737373]">Akses cepat demo</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRole('worker')
+                      setIsLoggedIn(true)
+                      setActiveTab('home')
+                    }}
+                    className="py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
+                  >
+                    Demo Pekerja
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRole('company')
+                      setIsLoggedIn(true)
+                      setActiveTab('home')
+                    }}
+                    className="py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
+                  >
+                    Demo Mitra
+                  </button>
+                </div>
               </div>
             </form>
           )}
 
           {authView === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 mb-2">
+              <div className="grid grid-cols-2 gap-2 mb-1">
                 <button
                   type="button"
                   onClick={() => setRole('worker')}
-                  className={`py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
-                    role === 'worker'
-                      ? 'border-[#111111] bg-[#111111] text-white'
-                      : 'border-[#E5E5E5] text-[#525252]'
+                  className={`py-2.5 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                    role === 'worker' ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E5E5E5] text-[#525252]'
                   }`}
                 >
                   <User className="w-3.5 h-3.5" /> Pencari Kerja
@@ -644,10 +697,8 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setRole('company')}
-                  className={`py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
-                    role === 'company'
-                      ? 'border-[#111111] bg-[#111111] text-white'
-                      : 'border-[#E5E5E5] text-[#525252]'
+                  className={`py-2.5 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                    role === 'company' ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E5E5E5] text-[#525252]'
                   }`}
                 >
                   <Building2 className="w-3.5 h-3.5" /> Mitra Bisnis
@@ -656,140 +707,43 @@ export default function App() {
 
               {role === 'worker' ? (
                 <>
-                  <input
-                    required
-                    placeholder="Nama lengkap"
-                    value={regForm.fullName}
-                    onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
-                  <input
-                    type="email"
-                    required
-                    placeholder="Email aktif"
-                    value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
-                  <input
-                    required
-                    placeholder="Nomor HP aktif (WhatsApp)"
-                    value={regForm.phone}
-                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
+                  <input required placeholder="Nama lengkap" value={regForm.fullName} onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+                  <input type="email" required placeholder="Email aktif" value={regForm.email} onChange={(e) => setRegForm({ ...regForm, email: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+                  <input required placeholder="Nomor HP aktif (WhatsApp)" value={regForm.phone} onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
                   <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={regForm.gender}
-                      onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
-                      className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white"
-                    >
+                    <select value={regForm.gender} onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white">
                       <option value="laki-laki">Laki-laki</option>
                       <option value="perempuan">Perempuan</option>
                     </select>
-                    <input
-                      type="date"
-                      required
-                      value={regForm.birthDate}
-                      onChange={(e) => setRegForm({ ...regForm, birthDate: e.target.value })}
-                      className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                    />
+                    <input type="date" required value={regForm.birthDate} onChange={(e) => setRegForm({ ...regForm, birthDate: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
                   </div>
                 </>
               ) : (
                 <>
-                  <input
-                    required
-                    placeholder="Nama usaha / brand"
-                    value={regForm.companyName}
-                    onChange={(e) => setRegForm({ ...regForm, companyName: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
-                  <select
-                    value={regForm.category}
-                    onChange={(e) => setRegForm({ ...regForm, category: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white"
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+                  <input required placeholder="Nama usaha / brand" value={regForm.companyName} onChange={(e) => setRegForm({ ...regForm, companyName: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+                  <select value={regForm.category} onChange={(e) => setRegForm({ ...regForm, category: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white">
+                    {['Café', 'Restaurant', 'Clothing', 'Event', 'Retail', 'Lainnya'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                   {regForm.category === 'Lainnya' && (
-                    <input
-                      required
-                      placeholder="Tulis kategori usaha sendiri"
-                      value={regForm.customCategory}
-                      onChange={(e) => setRegForm({ ...regForm, customCategory: e.target.value })}
-                      className="w-full h-10 rounded-xl border border-[#FF621E] px-3 text-sm"
-                    />
+                    <input required placeholder="Tulis kategori usaha sendiri" value={regForm.customCategory} onChange={(e) => setRegForm({ ...regForm, customCategory: e.target.value })} className="w-full h-10 rounded-xl border border-[#FF621E] px-3 text-sm" />
                   )}
-                  <input
-                    type="email"
-                    required
-                    placeholder="Email perusahaan"
-                    value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
-                  <input
-                    required
-                    placeholder="Nomor HP / WA aktif"
-                    value={regForm.phone}
-                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
+                  <input type="email" required placeholder="Email perusahaan" value={regForm.email} onChange={(e) => setRegForm({ ...regForm, email: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+                  <input required placeholder="Nomor HP / WA aktif" value={regForm.phone} onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      required
-                      placeholder="Kota / Area"
-                      value={regForm.city}
-                      onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
-                      className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="Nama PIC"
-                      value={regForm.picName}
-                      onChange={(e) => setRegForm({ ...regForm, picName: e.target.value })}
-                      className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                    />
+                    <input required placeholder="Kota / Area" value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+                    <input required placeholder="Nama PIC" value={regForm.picName} onChange={(e) => setRegForm({ ...regForm, picName: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
                   </div>
-                  <input
-                    required
-                    placeholder="Alamat lengkap usaha"
-                    value={regForm.address}
-                    onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-                  />
+                  <input required placeholder="Alamat lengkap usaha" value={regForm.address} onChange={(e) => setRegForm({ ...regForm, address: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
                 </>
               )}
 
-              <PasswordInput
-                label="Password"
-                value={regForm.password}
-                onChange={(v) => setRegForm({ ...regForm, password: v })}
-                placeholder="Minimal 6 karakter"
-              />
-              <PasswordInput
-                label="Konfirmasi Password"
-                value={regForm.confirmPassword}
-                onChange={(v) => setRegForm({ ...regForm, confirmPassword: v })}
-                placeholder="Ulangi password"
-              />
+              <PasswordInput label="Password" value={regForm.password} onChange={(v) => setRegForm({ ...regForm, password: v })} placeholder="Minimal 6 karakter" />
+              <PasswordInput label="Konfirmasi Password" value={regForm.confirmPassword} onChange={(v) => setRegForm({ ...regForm, confirmPassword: v })} placeholder="Ulangi password" />
+              <input placeholder="Kode referral (opsional)" value={regForm.referralCode} onChange={(e) => setRegForm({ ...regForm, referralCode: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
 
-              <input
-                placeholder="Kode referral (opsional)"
-                value={regForm.referralCode}
-                onChange={(e) => setRegForm({ ...regForm, referralCode: e.target.value })}
-                className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-              />
-
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-[#FF621E] text-white text-sm font-extrabold"
-              >
+              <button type="submit" className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold">
                 Daftar sebagai {role === 'worker' ? 'Pencari Kerja' : 'Mitra Bisnis'}
               </button>
             </form>
@@ -799,35 +753,15 @@ export default function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                notify('Tautan reset password telah dikirim ke ' + forgotEmail)
+                notify('Tautan reset password dikirim ke ' + forgotEmail)
                 setAuthView('login')
               }}
               className="space-y-3.5"
             >
-              <p className="text-xs text-[#525252]">
-                Masukkan email terdaftar untuk menerima tautan pengaturan ulang password.
-              </p>
-              <input
-                type="email"
-                required
-                value={forgotEmail}
-                onChange={(e) => setForgotEmail(e.target.value)}
-                placeholder="nama@email.com"
-                className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-[#111111] text-white text-sm font-bold"
-              >
-                Kirim Tautan Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthView('login')}
-                className="w-full text-xs font-bold text-[#737373]"
-              >
-                Kembali ke Masuk
-              </button>
+              <p className="text-xs text-[#525252]">Masukkan email terdaftar untuk mengatur ulang password.</p>
+              <input type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} placeholder="nama@email.com" className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm" />
+              <button type="submit" className="w-full h-11 rounded-full bg-[#111111] text-white text-sm font-bold">Kirim Tautan Reset</button>
+              <button type="button" onClick={() => setAuthView('login')} className="w-full text-xs font-bold text-[#737373]">Kembali ke Masuk</button>
             </form>
           )}
         </div>
@@ -836,22 +770,28 @@ export default function App() {
   }
 
   // ==================== MAIN APP ====================
+  const heroShift = filteredShifts[0] || data.shifts[0]
   const pendingApprovals = data.bookings.filter((b) => b.status === 'waiting_approval')
 
   return (
-    <div className="min-h-screen bg-[#F7F7F7] pb-24">
+    <div className="min-h-screen bg-[#F7F7F7] pb-28">
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#111111] text-white text-xs font-bold px-4 py-2.5 rounded-full whitespace-nowrap">
           {toast}
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-[#E5E5E5]">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#F7F7F7]/95 backdrop-blur-sm border-b border-[#E5E5E5]/70">
         <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <LokaMark size={26} />
-            <span className="font-extrabold text-base tracking-tight text-[#111111]">LOKA</span>
+            <div>
+              <p className="text-[10px] font-semibold text-[#737373] leading-none">Shift di sekitar</p>
+              <p className="text-xs font-extrabold text-[#111111] flex items-center gap-0.5 mt-0.5">
+                <MapPin className="w-3 h-3 text-[#FF621E]" /> Jakarta Selatan <ChevronDown className="w-3 h-3" />
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -860,133 +800,271 @@ export default function App() {
                 setRole((r) => (r === 'worker' ? 'company' : 'worker'))
                 setActiveTab('home')
               }}
-              className="px-2.5 py-1 rounded-full border border-[#E5E5E5] text-[11px] font-bold text-[#111111]"
+              className="px-2.5 py-1 rounded-full bg-white border border-[#E5E5E5] text-[11px] font-bold text-[#111111]"
             >
-              {role === 'worker' ? 'Ke Mitra' : 'Ke Pekerja'}
+              {role === 'worker' ? 'Mode Mitra' : 'Mode Pekerja'}
             </button>
             <button
               type="button"
-              onClick={() => setIsLoggedIn(false)}
-              className="p-1.5 text-[#737373] hover:text-[#111111]"
-              aria-label="Keluar"
+              onClick={() => notify('Semua notifikasi sudah dibaca.')}
+              className="w-8 h-8 rounded-full bg-white border border-[#E5E5E5] flex items-center justify-center relative"
+              aria-label="Notifikasi"
             >
-              <LogOut className="w-4 h-4" />
+              <Bell className="w-4 h-4 text-[#111111]" />
+              <span className="w-2 h-2 rounded-full bg-[#FF621E] absolute top-1.5 right-1.5" />
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-4">
-        {/* WORKER UI */}
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-5">
+        {/* ==================== WORKER: HOME ==================== */}
         {role === 'worker' && activeTab === 'home' && (
-          <div className="space-y-4">
+          <>
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#111111]">
-                Ambil shift, <span className="text-[#FF621E]">cuan jelas.</span>
+              <h1 className="text-3xl font-extrabold tracking-tight text-[#111111] leading-[1.08]">
+                Ambil shift,<br />
+                <span className="text-[#FF621E]">cuan cepat.</span>
               </h1>
-              <p className="text-xs text-[#737373] mt-0.5">
-                Lowongan shift harian di sekitarmu. Withdraw dikenakan potongan 3%.
+              <p className="text-xs text-[#737373] mt-1.5 tabular-nums">
+                24 shift terbuka di sekitarmu hari ini.
               </p>
             </div>
 
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#737373] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari posisi, kafe, resto, atau event..."
-                className="w-full h-11 rounded-full border border-[#E5E5E5] bg-white pl-10 pr-4 text-sm focus:border-[#111111] focus:outline-none"
-              />
+            {/* Search + Filter */}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#737373] absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari posisi atau tempat..."
+                  className="w-full h-11 rounded-full border border-[#E5E5E5] bg-white pl-10 pr-4 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => notify('Filter diurutkan dari bayaran tertinggi.')}
+                className="w-11 h-11 rounded-full bg-[#111111] text-white flex items-center justify-center shrink-0"
+                aria-label="Filter"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {['Semua', 'Café', 'Restaurant', 'Clothing', 'Event'].map((cat) => (
+            {/* This Week Calendar Strip */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-[#111111]">Minggu ini</h2>
                 <button
-                  key={cat}
                   type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
-                    selectedCategory === cat
-                      ? 'bg-[#111111] text-white border-[#111111]'
-                      : 'bg-white text-[#525252] border-[#E5E5E5]'
-                  }`}
+                  onClick={() => setActiveTab('schedule')}
+                  className="text-[11px] font-bold text-[#737373] flex items-center gap-1"
                 >
-                  {cat}
+                  <Calendar className="w-3.5 h-3.5" /> Kalender penuh
                 </button>
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              {filteredShifts.map((shift, idx) => (
-                <div
-                  key={shift.id}
-                  className={`rounded-2xl p-4 border ${
-                    idx === 0
-                      ? 'bg-[#FF621E] text-white border-[#FF621E]'
-                      : 'bg-white text-[#111111] border-[#E5E5E5]'
-                  }`}
-                >
-                  <div className="flex justify-between items-start gap-2">
-                    <div>
+              </div>
+              <div className="grid grid-cols-6 gap-1.5">
+                {WEEK_DAYS.map((d) => {
+                  const active = selectedDay === d.key
+                  return (
+                    <button
+                      key={d.key}
+                      type="button"
+                      onClick={() => setSelectedDay(d.key)}
+                      className={`py-2.5 rounded-2xl flex flex-col items-center border transition tabular-nums ${ active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]' }`} > <span className={`text-[10px] font-semibold ${active ? 'text-white/75' : 'text-[#737373]'}`}>
+                        {d.label === 'Hari ini' ? 'Kamis' : d.label}
+                      </span>
+                      <span className="text-base font-extrabold leading-tight mt-0.5">{d.num}</span>
                       <span
-                        className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1.5 ${
-                          idx === 0 ? 'bg-black/20 text-white' : 'bg-[#F7F7F7] text-[#525252]'
+                        className={`text-[10px] font-bold mt-1 px-1.5 py-0.5 rounded-full ${
+                          active ? 'bg-[#FF621E] text-white' : 'text-[#737373]'
                         }`}
                       >
-                        {shift.category} • {shift.spotsRemaining} slot
+                        {d.count}
                       </span>
-                      <h3 className="font-extrabold text-base leading-tight">{shift.title}</h3>
-                      <p className={`text-xs mt-0.5 ${idx === 0 ? 'text-white/90' : 'text-[#525252]'}`}>
-                        {shift.companyName} • {shift.city}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Orange Ticket Hero Card */}
+            {heroShift && (
+              <div
+                onClick={() => setSelectedShift(heroShift)}
+                className="cursor-pointer bg-[#FF621E] text-white rounded-3xl p-5 space-y-4 border border-[#FF621E]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="bg-[#111111] text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {heroShift.startsIn}
+                      </span>
+                      <span className="bg-white/25 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                        {heroShift.spotsRemaining} slot tersisa
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-extrabold leading-tight">{heroShift.title}</h3>
+                      <p className="text-xs text-white/90 flex items-center gap-1 mt-1">
+                        <MapPin className="w-3 h-3" /> {heroShift.companyName} • {heroShift.city}
                       </p>
                     </div>
-                    <div className="text-right tabular-nums">
-                      <div className="font-extrabold text-base">{formatRp(shift.grossPay)}</div>
-                      <div className={`text-[10px] ${idx === 0 ? 'text-white/80' : 'text-[#737373]'}`}>
-                        Bersih ~{formatRp(shift.grossPay * 0.97)}
-                      </div>
+                  </div>
+                  <div className="w-16 h-16 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
+                    <Briefcase className="w-7 h-7 text-white" />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-dashed border-white/35 flex items-end justify-between">
+                  <div className="tabular-nums">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-2xl font-extrabold">{formatRp(heroShift.hourlyPay)}</span>
+                      <span className="text-xs font-semibold text-white/85">/jam</span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-white/90 mt-0.5">
+                      {heroShift.startTime}–{heroShift.endTime} • {formatRp(heroShift.grossPay)} malam ini
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleBookShift(heroShift)
+                    }}
+                    className="px-4 py-2 rounded-full bg-[#111111] text-white text-xs font-extrabold flex items-center gap-1"
+                  >
+                    Ambil <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Dark Earnings Card (Persis Referensi) */}
+            <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white/90">Pendapatan Malam Ini</h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-[#FF621E]">
+                  WD -3%
+                </span>
+              </div>
+              <div className="flex items-center gap-5">
+                {/* Circular Ring */}
+                <div className="relative w-28 h-28 rounded-full border-[8px] border-white/10 flex flex-col items-center justify-center shrink-0">
+                  <div className="absolute inset-[-8px] rounded-full border-[8px] border-[#FF621E] border-b-transparent border-l-transparent -rotate-45" />
+                  <span className="text-lg font-extrabold tabular-nums">Rp 300rb</span>
+                  <span className="text-[10px] text-white/60">maks hari ini</span>
+                </div>
+                <div className="space-y-2.5 flex-1 tabular-nums text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
+                      <Briefcase className="w-3.5 h-3.5 text-[#FF621E]" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold">24</div>
+                      <div className="text-[10px] text-white/60">Shift terbuka</div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-current/15">
-                    <span className="text-xs font-semibold flex items-center gap-1 tabular-nums">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
+                      <MapPin className="w-3.5 h-3.5 text-[#FF621E]" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold">12</div>
+                      <div className="text-[10px] text-white/60">Tempat merekrut</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
+                      <Wallet className="w-3.5 h-3.5 text-[#FF621E]" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold">Rp 52rb</div>
+                      <div className="text-[10px] text-white/60">Rata-rata / jam</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Category Pills with Counts */}
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border flex items-center gap-1.5 ${ active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#E5E5E5]' }`} > {cat} <span className={`text-[10px] tabular-nums ${active ? 'text-[#FF621E]' : 'text-[#737373]'}`}>
+                      {categoryCounts[cat] || 0}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Shift List with Descriptions */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-extrabold">Shift di dekatmu</h2>
+                <span className="text-xs font-bold text-[#737373]">Bayaran tertinggi</span>
+              </div>
+              {filteredShifts.map((shift) => (
+                <div
+                  key={shift.id}
+                  onClick={() => setSelectedShift(shift)}
+                  className="cursor-pointer bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5 hover:border-[#111111] transition"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold text-[#FF621E] flex items-center gap-1">
+                        • {shift.startsIn}
+                      </span>
+                      <h3 className="text-base font-extrabold text-[#111111] mt-0.5">{shift.title}</h3>
+                      <p className="text-xs text-[#737373] mt-0.5">
+                        {formatRp(shift.hourlyPay)}/jam • {shift.companyName}
+                      </p>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-[#F7F7F7] flex items-center justify-center">
+                      <ArrowUpRight className="w-4 h-4 text-[#111111]" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#525252] line-clamp-2 leading-relaxed">
+                    {shift.description}
+                  </p>
+                  <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] text-xs tabular-nums">
+                    <span className="font-semibold text-[#525252] flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" /> {shift.startTime}–{shift.endTime}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleBookShift(shift)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                        idx === 0 ? 'bg-[#111111] text-white' : 'bg-[#FF621E] text-white'
-                      }`}
-                    >
-                      Ambil Shift
-                    </button>
+                    <span className="font-extrabold text-[#111111]">{formatRp(shift.grossPay)}</span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </>
         )}
 
+        {/* ==================== WORKER: SCHEDULE ==================== */}
         {role === 'worker' && activeTab === 'schedule' && (
           <div className="space-y-3">
-            <h2 className="text-lg font-extrabold">Jadwal Shift Saya</h2>
+            <h2 className="text-xl font-extrabold">Jadwal Shift Saya</h2>
             {data.bookings.length === 0 ? (
-              <div className="bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-6 text-center text-xs text-[#737373]">
-                Belum ada shift yang diambil.
+              <div className="bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-8 text-center text-xs text-[#737373]">
+                Belum ada shift yang diambil. Pilih shift di tab Cari untuk mulai bekerja.
               </div>
             ) : (
               data.bookings.map((bk) => (
-                <div key={bk.id} className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2">
+                <div key={bk.id} className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-bold text-sm">{bk.title}</h3>
-                      <p className="text-xs text-[#737373]">
-                        {bk.companyName} • {bk.timeRange}
-                      </p>
+                      <h3 className="font-extrabold text-sm">{bk.title}</h3>
+                      <p className="text-xs text-[#737373]">{bk.companyName} • {bk.timeRange}</p>
                     </div>
                     <span className="font-extrabold text-sm tabular-nums">{formatRp(bk.grossPay)}</span>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5]">
+                  <div className="flex items-center justify-between pt-2.5 border-t border-[#E5E5E5]">
                     <span className="text-[11px] font-bold text-[#525252]">
                       {bk.status === 'booked' && 'Sedang Berjalan'}
                       {bk.status === 'waiting_approval' && 'Menunggu Persetujuan Mitra'}
@@ -996,7 +1074,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleWorkerFinishShift(bk.id)}
-                        className="px-3 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold"
+                        className="px-3.5 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold"
                       >
                         Selesaikan Shift
                       </button>
@@ -1004,8 +1082,8 @@ export default function App() {
                     {bk.status === 'approved' && (
                       <button
                         type="button"
-                        onClick={() => setReviewModal({ target: 'company', fromName: bk.companyName })}
-                        className="px-3 py-1.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
+                        onClick={() => setReviewModal({ target: 'company', fromName: data.workerProfile.name })}
+                        className="px-3.5 py-1.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
                       >
                         Beri Ulasan
                       </button>
@@ -1017,35 +1095,52 @@ export default function App() {
           </div>
         )}
 
-        {/* COMPANY UI */}
+        {/* ==================== COMPANY: DASHBOARD ==================== */}
         {role === 'company' && activeTab === 'home' && (
           <div className="space-y-4">
-            <h2 className="text-lg font-extrabold">Dashboard Mitra Bisnis</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4">
-                <p className="text-[11px] font-semibold text-[#737373]">Saldo Aktif</p>
-                <p className="text-lg font-extrabold tabular-nums mt-0.5">
-                  {formatRp(data.companyBalanceActive)}
-                </p>
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight">{data.companyProfile.name}</h1>
+              <p className="text-xs text-[#737373]">{data.companyProfile.category} • {data.companyProfile.city}</p>
+            </div>
+
+            <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-xs text-white/60">Saldo Aktif Mitra</p>
+                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">{formatRp(data.companyBalanceActive)}</p>
+                </div>
+                <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]">
+                  Dep +1,5% • WD -1,5%
+                </span>
               </div>
-              <div className="bg-[#111111] text-white rounded-2xl p-4">
-                <p className="text-[11px] font-semibold text-white/70">Saldo Proses</p>
-                <p className="text-lg font-extrabold tabular-nums mt-0.5 text-[#FF621E]">
-                  {formatRp(data.companyBalanceProcess)}
-                </p>
+              <p className="text-xs text-white/70 tabular-nums">
+                Saldo Proses (Shift Aktif): <strong className="text-white">{formatRp(data.companyBalanceProcess)}</strong>
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setWalletModal({ type: 'deposit', owner: 'company' })}
+                  className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWalletModal({ type: 'withdraw', owner: 'company' })}
+                  className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
+                </button>
               </div>
             </div>
 
-            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
+            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3">
               <h3 className="font-extrabold text-sm">Menunggu Persetujuan Pembayaran</h3>
               {pendingApprovals.length === 0 ? (
-                <p className="text-xs text-[#737373]">Belum ada shift yang diajukan selesai.</p>
+                <p className="text-xs text-[#737373]">Belum ada pengajuan shift selesai dari pekerja.</p>
               ) : (
                 pendingApprovals.map((bk) => (
-                  <div
-                    key={bk.id}
-                    className="flex items-center justify-between gap-2 pt-2 border-t border-[#E5E5E5]"
-                  >
+                  <div key={bk.id} className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#E5E5E5]">
                     <div>
                       <p className="text-xs font-bold">{bk.title}</p>
                       <p className="text-[11px] text-[#737373] tabular-nums">{formatRp(bk.grossPay)}</p>
@@ -1055,7 +1150,7 @@ export default function App() {
                       onClick={() => handleCompanyApprovePayment(bk)}
                       className="px-3 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold flex items-center gap-1"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Setujui Pembayaran
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
                     </button>
                   </div>
                 ))
@@ -1064,252 +1159,273 @@ export default function App() {
           </div>
         )}
 
+        {/* ==================== COMPANY: POST SHIFT ==================== */}
         {role === 'company' && activeTab === 'post' && (
-          <form onSubmit={handleCreateShift} className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3">
-            <h2 className="text-base font-extrabold">Pasang Lowongan Shift Baru</h2>
-            <input
-              required
-              placeholder="Nama posisi (mis. Barista Sore)"
-              value={shiftForm.title}
-              onChange={(e) => setShiftForm({ ...shiftForm, title: e.target.value })}
-              className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-            />
+          <form onSubmit={handleCreateShift} className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-3">
+            <h2 className="text-lg font-extrabold">Pasang Lowongan Shift</h2>
+            <input required placeholder="Nama posisi (mis. Barista Sore)" value={shiftForm.title} onChange={(e) => setShiftForm({ ...shiftForm, title: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
             <div className="grid grid-cols-2 gap-2">
-              <select
-                value={shiftForm.category}
-                onChange={(e) => setShiftForm({ ...shiftForm, category: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white"
-              >
-                {CATEGORIES.filter((c) => c !== 'Lainnya').map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+              <select value={shiftForm.category} onChange={(e) => setShiftForm({ ...shiftForm, category: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white">
+                {CATEGORIES.filter((c) => c !== 'Semua').map((c) => (
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
-              <input
-                type="date"
-                required
-                value={shiftForm.date}
-                onChange={(e) => setShiftForm({ ...shiftForm, date: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-              />
+              <input type="date" required value={shiftForm.date} onChange={(e) => setShiftForm({ ...shiftForm, date: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="time"
-                required
-                value={shiftForm.startTime}
-                onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-              />
-              <input
-                type="time"
-                required
-                value={shiftForm.endTime}
-                onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
-              />
+              <input type="time" required value={shiftForm.startTime} onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
+              <input type="time" required value={shiftForm.endTime} onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                required
-                min="50000"
-                step="5000"
-                placeholder="Bayaran / pekerja"
-                value={shiftForm.grossPay}
-                onChange={(e) => setShiftForm({ ...shiftForm, grossPay: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
-              />
-              <input
-                type="number"
-                required
-                min="1"
-                placeholder="Jumlah slot"
-                value={shiftForm.spots}
-                onChange={(e) => setShiftForm({ ...shiftForm, spots: e.target.value })}
-                className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
-              />
+              <input type="number" required min="50000" step="5000" placeholder="Bayaran / orang" value={shiftForm.grossPay} onChange={(e) => setShiftForm({ ...shiftForm, grossPay: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums" />
+              <input type="number" required min="1" placeholder="Jumlah slot" value={shiftForm.spots} onChange={(e) => setShiftForm({ ...shiftForm, spots: e.target.value })} className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums" />
             </div>
-            <textarea
-              rows={2}
-              placeholder="Catatan singkat (seragam, titik kumpul, dll.)"
-              value={shiftForm.notes}
-              onChange={(e) => setShiftForm({ ...shiftForm, notes: e.target.value })}
-              className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl bg-[#FF621E] text-white text-sm font-extrabold"
-            >
+            <textarea rows={3} placeholder="Deskripsi pekerjaan..." value={shiftForm.description} onChange={(e) => setShiftForm({ ...shiftForm, description: e.target.value })} className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm" />
+            <textarea rows={2} placeholder="Persyaratan / dresscode..." value={shiftForm.requirements} onChange={(e) => setShiftForm({ ...shiftForm, requirements: e.target.value })} className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm" />
+            <button type="submit" className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold">
               Publikasikan Shift
             </button>
           </form>
         )}
 
-        {/* SHARED PROFILE (USER & COMPANY) */}
+        {/* ==================== SHARED: MESSAGES ==================== */}
+        {activeTab === 'messages' && (
+          <div className="space-y-3">
+            <h2 className="text-xl font-extrabold">Pesan</h2>
+            {data.messages.map((m) => (
+              <div key={m.id} className="bg-white border border-[#E5E5E5] rounded-2xl p-4 flex items-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#111111] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                  {m.sender.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-sm font-bold truncate">{m.sender}</h3>
+                    <span className="text-[10px] text-[#737373]">{m.time}</span>
+                  </div>
+                  <p className="text-xs text-[#525252] mt-0.5 line-clamp-2">{m.preview}</p>
+                </div>
+                {m.unread > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-[#FF621E] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                    {m.unread}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ==================== SHARED: RICH PROFILE ==================== */}
         {activeTab === 'profile' && (
           <div className="space-y-4">
-            <div className="bg-[#111111] text-white rounded-2xl p-5 space-y-3">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs text-white/70 font-semibold">Saldo Aktif</p>
-                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">
-                    {formatRp(role === 'worker' ? data.workerBalanceActive : data.companyBalanceActive)}
-                  </p>
+            {/* Profile Hero Card */}
+            <div className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-16 h-16 rounded-2xl bg-[#111111] text-white font-extrabold text-xl flex items-center justify-center shrink-0">
+                  {role === 'worker' ? 'DP' : 'KS'}
                 </div>
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/10">
-                  {role === 'worker' ? 'WD -3%' : 'Dep +1,5% | WD -1,5%'}
-                </span>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg font-extrabold truncate">
+                    {role === 'worker' ? data.workerProfile.name : data.companyProfile.name}
+                  </h2>
+                  <p className="text-xs text-[#737373]">
+                    {role === 'worker'
+                      ? `${data.workerProfile.city} •${data.workerProfile.gender}`
+                      : `${data.companyProfile.category} •${data.companyProfile.city}`}
+                  </p>
+                  <div className="flex items-center gap-1 mt-1 text-xs font-bold tabular-nums">
+                    <Star className="w-3.5 h-3.5 text-[#FF621E] fill-[#FF621E]" />
+                    <span>{role === 'worker' ? data.workerProfile.rating : data.companyProfile.rating}</span>
+                    <span className="text-[#737373] font-medium">
+                      ({role === 'worker' ? data.workerProfile.reviewCount : data.companyProfile.reviewCount} ulasan)
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLoggedIn(false)}
+                  className="p-2 rounded-full border border-[#E5E5E5] text-[#737373]"
+                  aria-label="Keluar"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
               </div>
-              <p className="text-xs text-white/70 tabular-nums">
-                Saldo Proses:{' '}
-                <strong className="text-white">
-                  {formatRp(role === 'worker' ? data.workerBalanceProcess : data.companyBalanceProcess)}
-                </strong>
+
+              <p className="text-xs text-[#525252] leading-relaxed">
+                {role === 'worker' ? data.workerProfile.bio : data.companyProfile.bio}
               </p>
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setWalletModal({ type: 'deposit', owner: role })}
-                  className="py-2 rounded-xl bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
-                >
-                  <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWalletModal({ type: 'withdraw', owner: role })}
-                  className="py-2 rounded-xl bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
-                >
-                  <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
-                </button>
-              </div>
+
+              {/* 3 Stats Grid */}
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E5E5E5] text-center tabular-nums">
+                <div>
+                  <div className="text-base font-extrabold">
+                    {role === 'worker' ? data.workerProfile.completedShifts : data.companyProfile.totalShiftsPosted}
+                  </div>
+                  <div className="text-[10px] text-[#737373]">
+                    {role === 'worker' ? 'Shift Selesai' : 'Shift Dibuka'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-base font-extrabold">
+                    {role === 'worker' ? `${data.workerProfile.attendanceRate}\%` : data.companyProfile.totalHired} </div> <div className="text-[10px] text-[#737373]"> {role === 'worker' ? 'Kehadiran' : 'Pekerja'} </div> </div> <div> <div className="text-base font-extrabold text-[#FF621E]"> {role === 'worker' ? 'Rp 3,4jt' : data.companyProfile.rating} </div> <div className="text-[10px] text-[#737373]"> {role === 'worker' ? 'Total Cuan' : 'Rating'} </div> </div> </div> </div>  {/* Wallet Card */} <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3"> <div className="flex justify-between items-start"> <div> <p className="text-xs text-white/60">Saldo Aktif</p> <p className="text-2xl font-extrabold tabular-nums mt-0.5"> {formatRp(role === 'worker' ? data.workerBalanceActive : data.companyBalanceActive)} </p> </div> <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]"> {role === 'worker' ? 'WD -3\%' : 'Dep +1,5\% \vert{} WD -1,5\%'} </span> </div> <p className="text-xs text-white/70 tabular-nums"> Saldo Proses: <strong className="text-white">{formatRp(role === 'worker' ? data.workerBalanceProcess : data.companyBalanceProcess)}</strong> </p> <div className="grid grid-cols-2 gap-2 pt-1"> <button type="button" onClick={() => setWalletModal({ type: 'deposit', owner: role })} className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1" > <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit </button> <button type="button" onClick={() => setWalletModal({ type: 'withdraw', owner: role })} className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1" > <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw </button> </div> </div>  {/* Worker Skills / Company Address */} <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5"> <h3 className="text-sm font-extrabold flex items-center gap-1.5"> <FileText className="w-4 h-4 text-[#FF621E]" /> {role === 'worker' ? 'Keahlian & Posisi' : 'Informasi Usaha'} </h3> {role === 'worker' ? ( <div className="flex flex-wrap gap-1.5"> {data.workerProfile.skills.map((sk) => ( <span key={sk} className="px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-xs font-bold"> {sk} </span> ))} </div> ) : ( <div className="text-xs text-[#525252] space-y-1"> <p><strong>PIC:</strong> {data.companyProfile.pic}</p> <p><strong>WA:</strong> {data.companyProfile.phone}</p> <p><strong>Alamat:</strong> {data.companyProfile.address}</p> </div> )} </div>  {/* Mutation History */} <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5"> <h3 className="text-sm font-extrabold">Riwayat Mutasi Terbaru</h3> {data.ledger.filter((l) => l.owner === role).slice(0, 4).map((tx) => ( <div key={tx.id} className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums"> <div> <p className="font-bold text-[#111111]">{tx.note}</p> <p className="text-[10px] text-[#737373]">{tx.createdAt}</p> </div> <span className={`font-extrabold ${tx.type === 'withdraw' || tx.type === 'lock' ? 'text-[#111111]' : 'text-[#FF621E]'}`}>
+                    {tx.type === 'withdraw' || tx.type === 'lock' ? '-' : '+'}{formatRp(tx.net)}
+                  </span>
+                </div>
+              ))}
             </div>
 
-            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3">
+            {/* Reviews */}
+            <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]" />
-                  Ulasan &amp; Rating
+                <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]" /> Ulasan &amp; Rating
                 </h3>
                 <button
                   type="button"
-                  onClick={() =>
-                    setReviewModal({
-                      target: role,
-                      fromName: role === 'worker' ? 'Mitra Bisnis' : 'Pekerja LOKA',
-                    })
-                  }
+                  onClick={() => setReviewModal({ target: role, fromName: role === 'worker' ? 'Mitra Bisnis' : 'Pekerja LOKA' })}
                   className="text-xs font-bold text-[#FF621E]"
                 >
-                  + Tambah
+                  + Tulis
                 </button>
               </div>
-              {data.reviews
-                .filter((r) => r.target === role)
-                .map((rev) => (
-                  <div key={rev.id} className="pt-2.5 border-t border-[#E5E5E5] text-xs">
-                    <div className="flex justify-between font-bold">
-                      <span>{rev.fromName}</span>
-                      <span className="tabular-nums">{rev.rating}.0 ★</span>
-                    </div>
-                    <p className="text-[#525252] mt-0.5">{rev.comment}</p>
+              {data.reviews.filter((r) => r.target === role).map((rev) => (
+                <div key={rev.id} className="pt-2 border-t border-[#E5E5E5] text-xs">
+                  <div className="flex justify-between font-bold">
+                    <span>{rev.fromName}</span>
+                    <span className="tabular-nums text-[#FF621E]">{rev.rating}.0 ★</span>
                   </div>
-                ))}
+                  <p className="text-[#525252] mt-0.5">{rev.comment}</p>
+                </div>
+              ))}
             </div>
           </div>
         )}
       </main>
 
-      {/* Bottom Navigation */}
+      {/* Bottom Floating Pill Navigation (4 Tabs, Persis Referensi) */}
       <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm bg-[#111111] text-white rounded-full p-1.5 flex items-center justify-between z-40">
         {role === 'worker' ? (
           <>
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'home' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <Search className="w-4 h-4" /> Cari
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('schedule')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'schedule' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <CalendarCheck2 className="w-4 h-4" /> Jadwal
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'profile' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <Wallet className="w-4 h-4" /> Profil
-            </button>
+            {[
+              { id: 'home', label: 'Cari', icon: Search },
+              { id: 'schedule', label: 'Jadwal', icon: CalendarCheck2 },
+              { id: 'messages', label: 'Pesan', icon: MessageSquare },
+              { id: 'profile', label: 'Profil', icon: User },
+            ].map((item) => {
+              const Icon = item.icon
+              const active = activeTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex items-center justify-center gap-1.5 h-11 rounded-full text-xs font-bold transition ${
+                    active ? 'bg-[#FF621E] text-white px-4 flex-[1.4]' : 'text-white/65 flex-1'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {active && <span>{item.label}</span>}
+                </button>
+              )
+            })}
           </>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'home' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <Building2 className="w-4 h-4" /> Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('post')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'post' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <PlusCircle className="w-4 h-4" /> Pasang
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className={`flex-1 py-2 rounded-full text-[11px] font-bold flex flex-col items-center gap-0.5 ${
-                activeTab === 'profile' ? 'bg-[#FF621E] text-white' : 'text-white/60'
-              }`}
-            >
-              <Wallet className="w-4 h-4" /> Profil
-            </button>
+            {[
+              { id: 'home', label: 'Dashboard', icon: Building2 },
+              { id: 'post', label: 'Pasang', icon: PlusCircle },
+              { id: 'messages', label: 'Pesan', icon: MessageSquare },
+              { id: 'profile', label: 'Profil', icon: User },
+            ].map((item) => {
+              const Icon = item.icon
+              const active = activeTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex items-center justify-center gap-1.5 h-11 rounded-full text-xs font-bold transition ${
+                    active ? 'bg-[#FF621E] text-white px-4 flex-[1.5]' : 'text-white/65 flex-1'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {active && <span>{item.label}</span>}
+                </button>
+              )
+            })}
           </>
         )}
       </nav>
 
+      {/* Shift Detail Drawer */}
+      {selectedShift && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center p-3">
+          <div className="w-full max-w-md bg-white rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-bold text-[#FF621E]">{selectedShift.category} • {selectedShift.spotsRemaining} slot tersisa</span>
+                <h3 className="text-xl font-extrabold text-[#111111] mt-0.5">{selectedShift.title}</h3>
+                <p className="text-xs text-[#737373]">{selectedShift.companyName} • {selectedShift.city}</p>
+              </div>
+              <button type="button" onClick={() => setSelectedShift(null)} className="p-2 rounded-full bg-[#F7F7F7]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+              <div className="bg-[#F7F7F7] rounded-2xl p-3">
+                <p className="text-[#737373]">Jam Kerja</p>
+                <p className="font-extrabold mt-0.5">{selectedShift.startTime}–{selectedShift.endTime}</p>
+              </div>
+              <div className="bg-[#F7F7F7] rounded-2xl p-3">
+                <p className="text-[#737373]">Bayaran Kotor</p>
+                <p className="font-extrabold mt-0.5 text-[#FF621E]">{formatRp(selectedShift.grossPay)}</p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <h4 className="font-extrabold text-[#111111]">Deskripsi Pekerjaan</h4>
+              <p className="text-[#525252] leading-relaxed">{selectedShift.description}</p>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <h4 className="font-extrabold text-[#111111]">Persyaratan</h4>
+              <p className="text-[#525252] leading-relaxed">{selectedShift.requirements}</p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {selectedShift.perks.map((p) => (
+                <span key={p} className="px-2.5 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-[11px] font-bold">
+                  {p}
+                </span>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-[#737373] bg-[#F7F7F7] rounded-xl p-2.5 tabular-nums">
+              Estimasi bersih jika ditarik (potongan WD -3%): <strong>{formatRp(selectedShift.grossPay * 0.97)}</strong>
+            </p>
+
+            <button
+              type="button"
+              onClick={() => handleBookShift(selectedShift)}
+              className="w-full h-12 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+            >
+              Ambil Shift Ini
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Wallet Modal */}
       {walletModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <form
-            onSubmit={handleWalletSubmit}
-            className="w-full max-w-sm bg-white rounded-2xl p-5 space-y-3"
-          >
+          <form onSubmit={handleWalletSubmit} className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="font-extrabold text-base capitalize">
                 {walletModal.type} {walletModal.owner === 'worker' ? 'Pekerja' : 'Mitra'}
               </h3>
-              <button type="button" onClick={() => setWalletModal(null)}>
-                <X className="w-4 h-4" />
-              </button>
+              <button type="button" onClick={() => setWalletModal(null)}><X className="w-4 h-4" /></button>
             </div>
-            <input
-              type="number"
-              min="10000"
-              step="1000"
-              required
-              value={walletAmount}
-              onChange={(e) => setWalletAmount(e.target.value)}
-              className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm tabular-nums"
-            />
+            <input type="number" min="10000" step="1000" required value={walletAmount} onChange={(e) => setWalletAmount(e.target.value)} className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm tabular-nums" />
             {(() => {
               const amt = Number(walletAmount) || 0
               if (walletModal.owner === 'worker' && walletModal.type === 'withdraw') {
@@ -1328,7 +1444,7 @@ export default function App() {
                   <div className="bg-[#F7F7F7] rounded-xl p-3 text-xs space-y-1 tabular-nums">
                     <div className="flex justify-between"><span>Saldo masuk</span><strong>{formatRp(amt)}</strong></div>
                     <div className="flex justify-between"><span>Biaya layanan (+1,5%)</span><strong>+{formatRp(fee)}</strong></div>
-                    <div className="flex justify-between pt-1 border-t border-[#E5E5E5]"><span>Total dibayar</span><strong className="text-[#FF621E]">{formatRp(amt + fee)}</strong></div>
+                    <div className="flex justify-between pt-1 border-t border-[#E5E5E5]"><span>Total bayar</span><strong className="text-[#FF621E]">{formatRp(amt + fee)}</strong></div>
                   </div>
                 )
               }
@@ -1344,12 +1460,7 @@ export default function App() {
               }
               return null
             })()}
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl bg-[#FF621E] text-white text-sm font-extrabold"
-            >
-              Konfirmasi
-            </button>
+            <button type="submit" className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold">Konfirmasi</button>
           </form>
         </div>
       )}
@@ -1357,15 +1468,10 @@ export default function App() {
       {/* Review Modal */}
       {reviewModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-          <form
-            onSubmit={handleReviewSubmit}
-            className="w-full max-w-sm bg-white rounded-2xl p-5 space-y-3"
-          >
+          <form onSubmit={handleReviewSubmit} className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="font-extrabold text-base">Beri Ulasan &amp; Rating</h3>
-              <button type="button" onClick={() => setReviewModal(null)}>
-                <X className="w-4 h-4" />
-              </button>
+              <button type="button" onClick={() => setReviewModal(null)}><X className="w-4 h-4" /></button>
             </div>
             <div className="flex gap-2 justify-center">
               {[1, 2, 3, 4, 5].map((num) => (
@@ -1374,29 +1480,15 @@ export default function App() {
                   type="button"
                   onClick={() => setReviewRating(num)}
                   className={`w-10 h-10 rounded-xl border text-sm font-extrabold ${
-                    reviewRating >= num
-                      ? 'bg-[#FF621E] text-white border-[#FF621E]'
-                      : 'bg-white text-[#737373] border-[#E5E5E5]'
+                    reviewRating >= num ? 'bg-[#FF621E] text-white border-[#FF621E]' : 'bg-white text-[#737373] border-[#E5E5E5]'
                   }`}
                 >
                   {num}
                 </button>
               ))}
             </div>
-            <textarea
-              rows={3}
-              required
-              placeholder="Tulis pengalaman kerja sama..."
-              value={reviewComment}
-              onChange={(e) => setReviewComment(e.target.value)}
-              className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full h-11 rounded-xl bg-[#111111] text-white text-sm font-bold"
-            >
-              Kirim Ulasan
-            </button>
+            <textarea rows={3} required placeholder="Tulis pengalaman kerja sama..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm" />
+            <button type="submit" className="w-full h-11 rounded-full bg-[#111111] text-white text-sm font-bold">Kirim Ulasan</button>
           </form>
         </div>
       )}

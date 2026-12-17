@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -8,29 +8,53 @@ import {
   Building2,
   Calendar,
   CalendarCheck2,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
+  Copy,
   Crosshair,
   Eye,
   EyeOff,
   FileText,
+  Image as ImageIcon,
   LogOut,
   MapPin,
   MessageSquare,
   PlusCircle,
+  RefreshCw,
   Search,
   Send,
+  Settings,
+  ShieldCheck,
   SlidersHorizontal,
   Star,
+  Upload,
   User,
+  Users,
   Wallet,
   X,
+  XCircle,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
-const STORAGE_KEY = 'loka_master_v4'
+const DEMO_STORAGE_KEY = 'loka_demo_v6'
 const CATEGORIES = ['Semua', 'Restoran', 'Café', 'Clothing', 'Event', 'Retail']
+const PAYOUT_BANKS = [
+  'BCA',
+  'Mandiri',
+  'BRI',
+  'BNI',
+  'BSI',
+  'CIMB Niaga',
+  'Seabank',
+  'Bank Jago',
+  'GoPay',
+  'OVO',
+  'DANA',
+  'ShopeePay',
+  'Lainnya',
+]
 const CITIES = [
   'Jakarta Selatan',
   'Jakarta Pusat',
@@ -45,12 +69,12 @@ const CITIES = [
 ]
 
 const WEEK_DAYS = [
-  { key: '2026-12-18', label: 'Jum', num: '18', count: 24 },
-  { key: '2026-12-19', label: 'Sab', num: '19', count: 15 },
-  { key: '2026-12-20', label: 'Min', num: '20', count: 9 },
-  { key: '2026-12-21', label: 'Sen', num: '21', count: 21 },
-  { key: '2026-12-22', label: 'Sel', num: '22', count: 7 },
-  { key: '2026-12-23', label: 'Rab', num: '23', count: 12 },
+  { key: '2026-12-18', label: 'Jum', num: '18' },
+  { key: '2026-12-19', label: 'Sab', num: '19' },
+  { key: '2026-12-20', label: 'Min', num: '20' },
+  { key: '2026-12-21', label: 'Sen', num: '21' },
+  { key: '2026-12-22', label: 'Sel', num: '22' },
+  { key: '2026-12-23', label: 'Rab', num: '23' },
 ]
 
 const LokaMark = ({ squircle = false, size = 32 }) => {
@@ -89,17 +113,184 @@ const LokaMark = ({ squircle = false, size = 32 }) => {
   )
 }
 
+const checkIsAdminRoute = () => {
+  if (typeof window === 'undefined') return false
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase()
+  const hash = window.location.hash.toLowerCase()
+  return (
+    path === '/admin-loka' ||
+    hash.startsWith('#/admin-loka') ||
+    hash.startsWith('#admin-loka')
+  )
+}
+
 const formatRp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID')
+
+const formatCompactRp = (n) => {
+  const val = Number(n) || 0
+  if (val >= 1000000) return 'Rp ' + (val / 1000000).toFixed(1).replace('.', ',') + 'jt'
+  if (val >= 1000) return 'Rp ' + Math.round(val / 1000) + 'rb'
+  return formatRp(val)
+}
+
+const getInitials = (name) => {
+  const parts = String(name || 'LK').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'LK'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
+}
 
 const getNowTime = () => {
   const now = new Date()
-  const hh = String(now.getHours()).padStart(2, '0')
-  const mm = String(now.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 }
 
-const INITIAL_DATA = {
+const formatTimeLabel = (val) => {
+  if (!val) return ''
+  const d = new Date(val)
+  if (Number.isNaN(d.getTime())) return String(val)
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+}
+
+const compressProofImage = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'))
+    reader.onload = () => {
+      const img = new window.Image()
+      img.onerror = () => reject(new Error('Format gambar tidak valid.'))
+      img.onload = () => {
+        const render = (maxW, q) => {
+          const scale = img.width > maxW ? maxW / img.width : 1
+          const w = Math.max(1, Math.round(img.width * scale))
+          const h = Math.max(1, Math.round(img.height * scale))
+          const canvas = document.createElement('canvas')
+          canvas.width = w
+          canvas.height = h
+          const ctx = canvas.getContext('2d')
+          ctx.fillStyle = '#FFFFFF'
+          ctx.fillRect(0, 0, w, h)
+          ctx.drawImage(img, 0, 0, w, h)
+          return canvas.toDataURL('image/jpeg', q)
+        }
+        let out = render(720, 0.6)
+        if (out.length > 380000) out = render(540, 0.42)
+        if (out.length > 440000) {
+          reject(new Error('Ukuran gambar terlalu besar setelah dikompres.'))
+          return
+        }
+        resolve(out)
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+
+const normalizeShiftRow = (s) => ({
+  id: s.id,
+  companyId: s.company_id || null,
+  title: s.title || '',
+  companyName: s.company_name || 'Mitra Bisnis',
+  category: s.category || 'Lainnya',
+  city: s.city || 'Jakarta Selatan',
+  area: s.area || s.city || 'Jakarta Selatan',
+  date: s.shift_date || '2026-12-18',
+  startsIn: s.starts_in || 'Terbuka',
+  startTime: s.start_time || '09:00',
+  endTime: s.end_time || '14:00',
+  hourlyPay: Number(s.hourly_pay) || 0,
+  grossPay: Number(s.gross_pay) || 0,
+  spotsTotal: Number(s.spots_total) || 1,
+  spotsRemaining: Number(s.spots_remaining) || 0,
+  status: s.status || 'open',
+  description: s.description || '',
+  requirements: s.requirements || '',
+  perks: Array.isArray(s.perks) ? s.perks : [],
+})
+
+const normalizeBookingRow = (b) => ({
+  id: b.id,
+  shiftId: b.shift_id,
+  workerId: b.worker_id,
+  companyId: b.company_id,
+  title: b.title || '',
+  companyName: b.company_name || 'Mitra Bisnis',
+  workerName: b.worker_name || 'Pekerja',
+  timeRange: b.time_range || '',
+  grossPay: Number(b.gross_pay) || 0,
+  status: b.status || 'booked',
+})
+
+const normalizeLedgerRow = (l) => ({
+  id: l.id,
+  userId: l.user_id || '',
+  owner: l.owner_role || 'worker',
+  type: l.tx_type || 'deposit',
+  gross: Number(l.gross_amount) || 0,
+  fee: Number(l.fee_amount) || 0,
+  net: Number(l.net_amount) || 0,
+  note: l.note || '',
+  createdAt: formatTimeLabel(l.created_at),
+})
+
+const normalizeReviewRow = (r) => ({
+  id: r.id,
+  target: r.target_role || 'worker',
+  fromName: r.from_name || 'Pengguna LOKA',
+  rating: Number(r.rating) || 5,
+  comment: r.comment || '',
+  date: formatTimeLabel(r.created_at),
+})
+
+const normalizeNotifRow = (n) => ({
+  id: n.id,
+  title: n.title || '',
+  body: n.body || '',
+  time: formatTimeLabel(n.created_at),
+  unread: !n.is_read,
+})
+
+const normalizeWalletReqRow = (r) => ({
+  id: r.id,
+  userId: r.user_id,
+  ownerRole: r.owner_role || 'worker',
+  reqType: r.req_type || 'deposit',
+  grossAmount: Number(r.gross_amount) || 0,
+  feeAmount: Number(r.fee_amount) || 0,
+  netAmount: Number(r.net_amount) || 0,
+  bankName: r.bank_name || '',
+  accountNumber: r.account_number || '',
+  accountHolder: r.account_holder || '',
+  proofData: r.proof_data || '',
+  note: r.note || '',
+  adminNote: r.admin_note || '',
+  status: r.status || 'pending',
+  createdAt: formatTimeLabel(r.created_at),
+})
+
+const DEFAULT_SETTINGS = {
+  bankName: '',
+  bankAccountNumber: '',
+  bankAccountHolder: '',
+  adminWhatsapp: '',
+  depositInstruction:
+    'Transfer sesuai total bayar lalu unggah bukti transfer agar admin segera memverifikasi.',
+}
+
+const DEMO_INITIAL_DATA = {
   location: 'Jakarta Selatan',
+  settings: {
+    bankName: 'BCA (Simulasi Demo)',
+    bankAccountNumber: '0000000000',
+    bankAccountHolder: 'LOKA Demo Platform',
+    adminWhatsapp: '',
+    depositInstruction:
+      'Ini rekening simulasi demo. Di produksi, atur rekening asli melalui Admin Panel -> Pengaturan.',
+  },
   workerProfile: {
     name: 'Dimas Pratama',
     city: 'Jakarta Selatan',
@@ -134,6 +325,7 @@ const INITIAL_DATA = {
   shifts: [
     {
       id: 'sh-1',
+      companyId: 'demo-co-1',
       title: 'Prasmanan & Waiter Malam',
       companyName: 'Dapur Nusantara SCBD',
       category: 'Restoran',
@@ -156,6 +348,7 @@ const INITIAL_DATA = {
     },
     {
       id: 'sh-2',
+      companyId: 'demo-co-2',
       title: 'Barista & Kasir Sore',
       companyName: 'Kopi Senja Kemang',
       category: 'Café',
@@ -178,6 +371,7 @@ const INITIAL_DATA = {
     },
     {
       id: 'sh-3',
+      companyId: 'demo-co-3',
       title: 'Crew Display & Stok Weekend',
       companyName: 'Rupa Sandang Blok M',
       category: 'Clothing',
@@ -203,12 +397,33 @@ const INITIAL_DATA = {
     {
       id: 'bk-demo-1',
       shiftId: 'sh-2',
+      workerId: 'demo-wk-1',
+      companyId: 'demo-co-2',
       title: 'Barista & Kasir Sore',
       companyName: 'Kopi Senja Kemang',
       workerName: 'Bima Saputra',
       timeRange: '16:00–21:00',
       grossPay: 275000,
       status: 'booked',
+    },
+  ],
+  walletRequests: [
+    {
+      id: 'wr-demo-1',
+      userId: 'demo-co-2',
+      ownerRole: 'company',
+      reqType: 'deposit',
+      grossAmount: 500000,
+      feeAmount: 7500,
+      netAmount: 507500,
+      bankName: 'BCA',
+      accountNumber: '',
+      accountHolder: 'Raka Wijaya',
+      proofData: '',
+      note: 'Transfer m-BCA untuk shift akhir pekan',
+      adminNote: '',
+      status: 'pending',
+      createdAt: 'Baru saja',
     },
   ],
   notifications: [
@@ -226,17 +441,10 @@ const INITIAL_DATA = {
       time: '2 jam lalu',
       unread: true,
     },
-    {
-      id: 'nt-3',
-      title: 'Pengingat Briefing',
-      body: 'Pastikan hadir 15 menit lebih awal sebelum jam shift dimulai.',
-      time: 'Kemarin',
-      unread: false,
-    },
   ],
   threads: [
     {
-      id: 'th-1',
+      id: 'demo-co-1',
       name: 'Dapur Nusantara SCBD',
       roleLabel: 'Mitra Restoran',
       unread: 1,
@@ -255,24 +463,11 @@ const INITIAL_DATA = {
         },
       ],
     },
-    {
-      id: 'th-2',
-      name: 'Kopi Senja Kemang',
-      roleLabel: 'Mitra Café',
-      unread: 0,
-      messages: [
-        {
-          id: 'm-3',
-          sender: 'other',
-          text: 'Terima kasih untuk shift kemarin, rating bintang 5 sudah kami kirim!',
-          time: 'Kemarin',
-        },
-      ],
-    },
   ],
   ledger: [
     {
       id: 'tx-1',
+      userId: 'demo-wk-me',
       owner: 'worker',
       type: 'release',
       gross: 250000,
@@ -283,12 +478,13 @@ const INITIAL_DATA = {
     },
     {
       id: 'tx-2',
+      userId: 'demo-co-2',
       owner: 'company',
       type: 'deposit',
       gross: 1800000,
       fee: 27000,
-      net: 1827000,
-      note: 'Deposit mitra (+1,5% biaya layanan)',
+      net: 1800000,
+      note: 'Deposit disetujui (+1,5% biaya layanan)',
       createdAt: '16 Des 2026',
     },
   ],
@@ -310,6 +506,20 @@ const INITIAL_DATA = {
       date: '14 Des 2026',
     },
   ],
+}
+
+const EMPTY_SB_STATE = {
+  profile: null,
+  settings: DEFAULT_SETTINGS,
+  shifts: [],
+  bookings: [],
+  ledger: [],
+  reviews: [],
+  notifications: [],
+  messages: [],
+  walletRequests: [],
+  allProfiles: [],
+  location: 'Jakarta Selatan',
 }
 
 function PasswordInput({ label, value, onChange, placeholder, required = true }) {
@@ -340,44 +550,68 @@ function PasswordInput({ label, value, onChange, placeholder, required = true })
 }
 
 export default function App() {
-  const [data, setData] = useState(() => {
+  const [isAdminRoute, setIsAdminRoute] = useState(checkIsAdminRoute)
+  const [demoData, setDemoData] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      return saved ? JSON.parse(saved) : INITIAL_DATA
+      const saved = localStorage.getItem(DEMO_STORAGE_KEY)
+      return saved ? { ...DEMO_INITIAL_DATA, ...JSON.parse(saved) } : DEMO_INITIAL_DATA
     } catch {
-      return INITIAL_DATA
+      return DEMO_INITIAL_DATA
     }
   })
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const [authMode, setAuthMode] = useState('none') // none | demo | supabase
+  const [session, setSession] = useState(null)
+  const [sbState, setSbState] = useState(EMPTY_SB_STATE)
+  const [syncing, setSyncing] = useState(false)
+
   const [authView, setAuthView] = useState('login')
-  const [role, setRole] = useState('worker')
+  const [authNotice, setAuthNotice] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [demoRole, setDemoRole] = useState('worker')
+  const [demoIsAdmin, setDemoIsAdmin] = useState(false)
+  const [regRole, setRegRole] = useState('worker')
   const [activeTab, setActiveTab] = useState('home')
   const [toast, setToast] = useState('')
 
-  // Search & Filters
-  const [search, setSearch] = useState('')
-  const [selectedDay, setSelectedDay] = useState('2026-12-18')
-  const [selectedCategory, setSelectedCategory] = useState('Semua')
-  const [sortBy, setSortBy] = useState('highest') // highest | latest
-  const [companyFilter, setCompanyFilter] = useState('all') // all | booked | waiting_approval | approved
+  // Admin UI state
+  const [adminTab, setAdminTab] = useState('overview') // overview | deposit | withdraw | data | settings
+  const [adminReqFilter, setAdminReqFilter] = useState('pending')
+  const [adminNotes, setAdminNotes] = useState({})
+  const [adminUserSearch, setAdminUserSearch] = useState('')
+  const [previewProof, setPreviewProof] = useState(null)
+  const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS)
 
-  // Interactive Modals / Drawers
+  // App UI state
+  const [search, setSearch] = useState('')
+  const [selectedDay, setSelectedDay] = useState('all')
+  const [selectedCategory, setSelectedCategory] = useState('Semua')
+  const [sortBy, setSortBy] = useState('highest')
+  const [companyFilter, setCompanyFilter] = useState('all')
+
   const [selectedShift, setSelectedShift] = useState(null)
   const [showLocationModal, setShowLocationModal] = useState(false)
   const [locLoading, setLocLoading] = useState(false)
   const [showNotifDrawer, setShowNotifDrawer] = useState(false)
+
+  // Wallet request modal state
   const [walletModal, setWalletModal] = useState(null)
   const [walletAmount, setWalletAmount] = useState('100000')
+  const [walletBank, setWalletBank] = useState('BCA')
+  const [walletAccNumber, setWalletAccNumber] = useState('')
+  const [walletAccHolder, setWalletAccHolder] = useState('')
+  const [walletNote, setWalletNote] = useState('')
+  const [walletProof, setWalletProof] = useState('')
+  const [proofLoading, setProofLoading] = useState(false)
+
   const [reviewModal, setReviewModal] = useState(null)
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
 
-  // Chat state
-  const [activeThreadId, setActiveThreadId] = useState(null)
+  const [activeThread, setActiveThread] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
 
-  // Auth form states
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [forgotEmail, setForgotEmail] = useState('')
@@ -398,11 +632,10 @@ export default function App() {
     referralCode: '',
   })
 
-  // Company Post Shift state
   const [shiftForm, setShiftForm] = useState({
     title: '',
     category: 'Café',
-    date: '2026-12-18',
+    date: new Date().toISOString().slice(0, 10),
     startTime: '16:00',
     endTime: '21:00',
     grossPay: '250000',
@@ -411,122 +644,915 @@ export default function App() {
     requirements: '',
   })
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  }, [data])
-
-  const notify = (msg) => {
+  const notify = useCallback((msg) => {
     setToast(msg)
-    setTimeout(() => setToast(''), 2600)
+    setTimeout(() => setToast(''), 3200)
+  }, [])
+
+  const copyText = useCallback(
+    async (text, label = 'Disalin') => {
+      try {
+        await navigator.clipboard.writeText(String(text || ''))
+        notify(`${label}: ${text}`)
+      } catch {
+        notify('Gagal menyalin otomatis. Salin manual.')
+      }
+    },
+    [notify]
+  )
+
+  useEffect(() => {
+    const onRoute = () => setIsAdminRoute(checkIsAdminRoute())
+    window.addEventListener('hashchange', onRoute)
+    window.addEventListener('popstate', onRoute)
+    return () => {
+      window.removeEventListener('hashchange', onRoute)
+      window.removeEventListener('popstate', onRoute)
+    }
+  }, [])
+
+  const goToAdmin = () => {
+    if (isDemo) setSettingsForm(demoData.settings || DEFAULT_SETTINGS)
+    window.location.hash = '#/admin-loka'
+    setIsAdminRoute(true)
   }
 
+  const goToApp = () => {
+    if (window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/admin-loka') {
+      window.history.replaceState({}, '', '/')
+    } else {
+      window.location.hash = ''
+    }
+    setIsAdminRoute(false)
+  }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoData))
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [demoData])
+
+  const loadSupabaseData = useCallback(
+    async (user) => {
+      if (!isSupabaseConfigured || !user) return false
+      setSyncing(true)
+      try {
+        let { data: prof, error: profErr } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle()
+
+        if (profErr) {
+          notify('Gagal baca tabel profiles: ' + profErr.message)
+          return false
+        }
+
+        if (!prof) {
+          const meta = user.user_metadata || {}
+          const fallbackRole = meta.role === 'company' ? 'company' : 'worker'
+          const payload = {
+            id: user.id,
+            role: fallbackRole,
+            full_name:
+              meta.full_name || (user.email ? user.email.split('@')[0] : 'Pengguna LOKA'),
+            email: user.email,
+            phone_wa: meta.phone_wa || null,
+            gender: fallbackRole === 'worker' ? meta.gender || null : null,
+            birth_date: fallbackRole === 'worker' ? meta.birth_date || null : null,
+            company_name: fallbackRole === 'company' ? meta.company_name || null : null,
+            business_category:
+              fallbackRole === 'company' ? meta.business_category || null : null,
+            address: fallbackRole === 'company' ? meta.address || null : null,
+            city: meta.city || 'Jakarta Selatan',
+            pic_name: fallbackRole === 'company' ? meta.pic_name || null : null,
+            referral_code: meta.referral_code || null,
+          }
+          const { data: created, error: insErr } = await supabase
+            .from('profiles')
+            .upsert(payload, { onConflict: 'id' })
+            .select('*')
+            .single()
+          if (insErr) {
+            notify('Gagal membuat profil: ' + insErr.message)
+            return false
+          }
+          prof = created
+        }
+
+        const isAdmin = Boolean(prof.is_admin)
+
+        const queries = [
+          supabase.from('shifts').select('*').order('created_at', { ascending: false }),
+          supabase
+            .from('shift_bookings')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('wallet_ledger')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('reviews')
+            .select('*')
+            .eq('target_id', user.id)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('notifications')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('messages')
+            .select('*')
+            .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+            .order('created_at', { ascending: true }),
+          supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle(),
+          supabase
+            .from('wallet_requests')
+            .select('*')
+            .order('created_at', { ascending: false }),
+        ]
+
+        if (isAdmin) {
+          queries.push(
+            supabase.from('profiles').select('*').order('created_at', { ascending: false })
+          )
+        }
+
+        const results = await Promise.all(queries)
+        const [
+          shiftsRes,
+          bookingsRes,
+          ledgerRes,
+          reviewsRes,
+          notifsRes,
+          msgsRes,
+          settingsRes,
+          wrRes,
+          allProfRes,
+        ] = results
+
+        const sRow = settingsRes?.data
+        const loadedSettings = sRow
+          ? {
+              bankName: sRow.bank_name || '',
+              bankAccountNumber: sRow.bank_account_number || '',
+              bankAccountHolder: sRow.bank_account_holder || '',
+              adminWhatsapp: sRow.admin_whatsapp || '',
+              depositInstruction:
+                sRow.deposit_instruction || DEFAULT_SETTINGS.depositInstruction,
+            }
+          : DEFAULT_SETTINGS
+
+        setSettingsForm(loadedSettings)
+        setSbState({
+          profile: prof,
+          settings: loadedSettings,
+          shifts: (shiftsRes?.data || []).map(normalizeShiftRow),
+          bookings: (bookingsRes?.data || []).map(normalizeBookingRow),
+          ledger: (ledgerRes?.data || []).map(normalizeLedgerRow),
+          reviews: (reviewsRes?.data || []).map(normalizeReviewRow),
+          notifications: (notifsRes?.data || []).map(normalizeNotifRow),
+          messages: msgsRes?.data || [],
+          walletRequests: (wrRes?.data || []).map(normalizeWalletReqRow),
+          allProfiles: allProfRes?.data || [],
+          location: prof.city || 'Jakarta Selatan',
+        })
+        return true
+      } finally {
+        setSyncing(false)
+      }
+    },
+    [notify]
+  )
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setAuthLoading(false)
+      return
+    }
+    let mounted = true
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted) return
+      if (data?.session?.user) {
+        setSession(data.session)
+        const ok = await loadSupabaseData(data.session.user)
+        if (mounted && ok) {
+          setAuthMode('supabase')
+        }
+      }
+      if (mounted) setAuthLoading(false)
+    })
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (!mounted) return
+      if (event === 'SIGNED_OUT') {
+        setSession(null)
+        setSbState(EMPTY_SB_STATE)
+        setAuthMode('none')
+        setActiveThread(null)
+      } else if (newSession) {
+        setSession(newSession)
+      }
+    })
+
+    return () => {
+      mounted = false
+      listener?.subscription?.unsubscribe()
+    }
+  }, [loadSupabaseData])
+
+  const isDemo = authMode === 'demo'
+  const isReal = authMode === 'supabase'
+  const myUserId = isReal ? session?.user?.id || null : null
+  const isAdminUser = isReal ? Boolean(sbState.profile?.is_admin) : demoIsAdmin
+  const role = isReal ? sbState.profile?.role || 'worker' : demoRole
+  const currentLocation = isReal ? sbState.location : demoData.location
+  const platformSettings = isReal ? sbState.settings : demoData.settings || DEFAULT_SETTINGS
+
+  const allShifts = isReal ? sbState.shifts : demoData.shifts
+  const allBookings = isReal ? sbState.bookings : demoData.bookings
+  const allNotifications = isReal ? sbState.notifications : demoData.notifications
+  const allLedger = isReal ? sbState.ledger : demoData.ledger
+  const allReviews = isReal ? sbState.reviews : demoData.reviews
+  const allWalletRequests = isReal
+    ? sbState.walletRequests
+    : demoData.walletRequests || []
+
+  const myWalletRequests = useMemo(() => {
+    if (isReal) return allWalletRequests.filter((r) => r.userId === myUserId)
+    return allWalletRequests.filter((r) => r.ownerRole === role)
+  }, [isReal, allWalletRequests, myUserId, role])
+
+  const myLedger = useMemo(() => {
+    if (isReal) return allLedger.filter((l) => l.userId === myUserId)
+    return allLedger.filter((l) => l.owner === role)
+  }, [isReal, allLedger, myUserId, role])
+
+  const myBookings = useMemo(() => {
+    if (isReal && myUserId) {
+      return allBookings.filter(
+        (b) => b.workerId === myUserId || b.companyId === myUserId
+      )
+    }
+    return allBookings
+  }, [isReal, allBookings, myUserId])
+
+  const profileById = useMemo(() => {
+    const map = {}
+    if (isReal) {
+      sbState.allProfiles.forEach((p) => {
+        map[p.id] = p
+      })
+    } else {
+      map['demo-co-2'] = {
+        full_name: demoData.companyProfile.pic,
+        company_name: demoData.companyProfile.name,
+        email: 'mitra-demo@loka.id',
+        phone_wa: demoData.companyProfile.phone,
+        role: 'company',
+      }
+      map['demo-wk-me'] = {
+        full_name: demoData.workerProfile.name,
+        email: 'pekerja-demo@loka.id',
+        phone_wa: demoData.workerProfile.phone,
+        role: 'worker',
+      }
+    }
+    return map
+  }, [isReal, sbState.allProfiles, demoData])
+
+  const displayName = useMemo(() => {
+    if (isReal && sbState.profile) {
+      if (role === 'company') {
+        return sbState.profile.company_name || sbState.profile.full_name || 'Mitra Bisnis'
+      }
+      return sbState.profile.full_name || session?.user?.email || 'Pekerja LOKA'
+    }
+    return role === 'worker' ? demoData.workerProfile.name : demoData.companyProfile.name
+  }, [isReal, sbState.profile, role, session, demoData])
+
+  const balanceActive = isReal
+    ? Number(sbState.profile?.balance_active) || 0
+    : role === 'worker'
+      ? demoData.workerBalanceActive
+      : demoData.companyBalanceActive
+
+  const balanceProcess = isReal
+    ? Number(sbState.profile?.balance_process) || 0
+    : role === 'worker'
+      ? demoData.workerBalanceProcess
+      : demoData.companyBalanceProcess
+
+  const sbThreads = useMemo(() => {
+    if (!isReal || !myUserId) return []
+    const map = new Map()
+    sbState.messages.forEach((m) => {
+      const isMe = m.sender_id === myUserId
+      const peerId = isMe ? m.receiver_id : m.sender_id
+      const peerName = (isMe ? m.receiver_name : m.sender_name) || 'Pengguna LOKA'
+      if (!map.has(peerId)) {
+        map.set(peerId, {
+          id: peerId,
+          name: peerName,
+          roleLabel: role === 'worker' ? 'Mitra Bisnis' : 'Pekerja',
+          unread: 0,
+          messages: [],
+        })
+      }
+      const entry = map.get(peerId)
+      if (!isMe && !m.is_read) entry.unread += 1
+      entry.messages.push({
+        id: m.id,
+        sender: isMe ? 'me' : 'other',
+        text: m.body,
+        time: formatTimeLabel(m.created_at),
+      })
+    })
+    return Array.from(map.values()).reverse()
+  }, [isReal, myUserId, sbState.messages, role])
+
+  const threads = isReal ? sbThreads : demoData.threads
+
+  const activeThreadMessages = useMemo(() => {
+    if (!activeThread) return []
+    const found = threads.find((t) => t.id === activeThread.id)
+    return found ? found.messages : []
+  }, [activeThread, threads])
+
   const unreadNotifCount = useMemo(
-    () => data.notifications.filter((n) => n.unread).length,
-    [data.notifications]
+    () => allNotifications.filter((n) => n.unread).length,
+    [allNotifications]
   )
 
   const unreadMsgCount = useMemo(
-    () => data.threads.reduce((acc, t) => acc + (t.unread || 0), 0),
-    [data.threads]
+    () => threads.reduce((acc, t) => acc + (t.unread || 0), 0),
+    [threads]
   )
 
+  const openShifts = useMemo(
+    () => allShifts.filter((s) => s.status !== 'closed'),
+    [allShifts]
+  )
+
+  const companyShifts = useMemo(() => {
+    if (isReal) return allShifts.filter((s) => s.companyId === myUserId)
+    return allShifts
+  }, [isReal, allShifts, myUserId])
+
   const filteredShifts = useMemo(() => {
-    const list = data.shifts.filter((s) => {
-      if (s.status === 'closed') return false
+    const list = openShifts.filter((s) => {
+      const matchDay = selectedDay === 'all' || s.date === selectedDay
       const matchCat = selectedCategory === 'Semua' || s.category === selectedCategory
       const q = search.trim().toLowerCase()
       const matchQ =
         !q ||
         s.title.toLowerCase().includes(q) ||
         s.companyName.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q)
-      return matchCat && matchQ
+        s.category.toLowerCase().includes(q) ||
+        s.city.toLowerCase().includes(q)
+      return matchDay && matchCat && matchQ
     })
     return sortBy === 'highest'
       ? [...list].sort((a, b) => b.grossPay - a.grossPay)
       : list
-  }, [data.shifts, selectedCategory, search, sortBy])
+  }, [openShifts, selectedDay, selectedCategory, search, sortBy])
 
   const categoryCounts = useMemo(() => {
-    const map = { Semua: data.shifts.filter((s) => s.status !== 'closed').length }
-    data.shifts.forEach((s) => {
-      if (s.status !== 'closed') {
-        map[s.category] = (map[s.category] || 0) + 1
-      }
+    const map = { Semua: openShifts.length }
+    openShifts.forEach((s) => {
+      map[s.category] = (map[s.category] || 0) + 1
     })
     return map
-  }, [data.shifts])
+  }, [openShifts])
 
-  const activeThread = useMemo(
-    () => data.threads.find((t) => t.id === activeThreadId) || null,
-    [data.threads, activeThreadId]
-  )
+  const dayCounts = useMemo(() => {
+    const map = {}
+    openShifts.forEach((s) => {
+      map[s.date] = (map[s.date] || 0) + 1
+    })
+    return map
+  }, [openShifts])
 
-  // ========== HANDLERS ==========
+  const earningsSummary = useMemo(() => {
+    const maxPay = openShifts.reduce((m, s) => Math.max(m, s.grossPay), 0)
+    const uniquePlaces = new Set(openShifts.map((s) => s.companyName)).size
+    const avgHourly =
+      openShifts.length > 0
+        ? Math.round(
+            openShifts.reduce((sum, s) => sum + s.hourlyPay, 0) / openShifts.length
+          )
+        : 0
+    return { maxPay, openCount: openShifts.length, uniquePlaces, avgHourly }
+  }, [openShifts])
+
+  // Admin summary metrics
+  const adminStats = useMemo(() => {
+    const pendDep = allWalletRequests.filter(
+      (r) => r.reqType === 'deposit' && r.status === 'pending'
+    )
+    const pendWd = allWalletRequests.filter(
+      (r) => r.reqType === 'withdraw' && r.status === 'pending'
+    )
+    const totalFeeEarned = allLedger
+      .filter((l) => l.type === 'deposit' || l.type === 'withdraw')
+      .reduce((sum, l) => sum + (Number(l.fee) || 0), 0)
+    const escrowLiability = isReal
+      ? sbState.allProfiles.reduce(
+          (sum, p) =>
+            sum + (Number(p.balance_active) || 0) + (Number(p.balance_process) || 0),
+          0
+        )
+      : demoData.workerBalanceActive +
+        demoData.workerBalanceProcess +
+        demoData.companyBalanceActive +
+        demoData.companyBalanceProcess
+    return {
+      pendDepCount: pendDep.length,
+      pendDepSum: pendDep.reduce((s, r) => s + r.netAmount, 0),
+      pendWdCount: pendWd.length,
+      pendWdSum: pendWd.reduce((s, r) => s + r.netAmount, 0),
+      totalFeeEarned,
+      escrowLiability,
+      totalUsers: isReal ? sbState.allProfiles.length : 2,
+      totalWorkers: isReal
+        ? sbState.allProfiles.filter((p) => p.role === 'worker').length
+        : 1,
+      totalCompanies: isReal
+        ? sbState.allProfiles.filter((p) => p.role === 'company').length
+        : 1,
+      openShifts: openShifts.length,
+    }
+  }, [allWalletRequests, allLedger, isReal, sbState.allProfiles, demoData, openShifts])
+
+  // ==================== AUTH HANDLERS ====================
   const handleLogin = async (e) => {
     e.preventDefault()
-    if (isSupabaseConfigured) {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
+    setAuthNotice(null)
+    if (!isSupabaseConfigured) {
+      setAuthNotice({
+        type: 'error',
+        text: 'Supabase belum terhubung di Vercel. Isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY lalu Redeploy, atau pakai tombol Demo.',
+      })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
         password: loginPassword,
       })
-      if (error) return notify(error.message)
+      if (error) {
+        const msg = error.message.toLowerCase()
+        if (msg.includes('invalid login')) {
+          setAuthNotice({ type: 'error', text: 'Email atau password salah.' })
+        } else if (msg.includes('email not confirmed')) {
+          setAuthNotice({
+            type: 'error',
+            text: 'Email belum dikonfirmasi. Cek inbox email atau matikan Confirm email di Supabase.',
+          })
+        } else {
+          setAuthNotice({ type: 'error', text: error.message })
+        }
+        return
+      }
+      if (data?.user && data?.session) {
+        setSession(data.session)
+        const ok = await loadSupabaseData(data.user)
+        if (ok) {
+          setAuthMode('supabase')
+          setActiveTab('home')
+          setActiveThread(null)
+          notify('Berhasil masuk ke akun kamu.')
+        }
+      }
+    } finally {
+      setSubmitting(false)
     }
-    setIsLoggedIn(true)
-    setActiveTab('home')
-    notify('Berhasil masuk ke LOKA.')
   }
 
   const handleRegister = async (e) => {
     e.preventDefault()
+    setAuthNotice(null)
+    if (!isSupabaseConfigured) {
+      setAuthNotice({
+        type: 'error',
+        text: 'Supabase belum terhubung di Vercel. Cek Environment Variables lalu Redeploy.',
+      })
+      return
+    }
+    if (regForm.password.length < 6) {
+      setAuthNotice({ type: 'error', text: 'Password minimal 6 karakter.' })
+      return
+    }
     if (regForm.password !== regForm.confirmPassword) {
-      return notify('Konfirmasi password tidak cocok.')
+      setAuthNotice({ type: 'error', text: 'Konfirmasi password tidak cocok.' })
+      return
     }
-    if (role === 'company' && regForm.category === 'Lainnya' && !regForm.customCategory.trim()) {
-      return notify('Tulis kategori usaha kamu terlebih dahulu.')
+    if (
+      regRole === 'company' &&
+      regForm.category === 'Lainnya' &&
+      !regForm.customCategory.trim()
+    ) {
+      setAuthNotice({ type: 'error', text: 'Tulis kategori usaha kamu terlebih dahulu.' })
+      return
     }
+
     const finalCat =
       regForm.category === 'Lainnya' ? regForm.customCategory.trim() : regForm.category
 
-    if (isSupabaseConfigured) {
-      const { data: authData, error } = await supabase.auth.signUp({
-        email: regForm.email,
+    const meta = {
+      role: regRole,
+      full_name: regRole === 'worker' ? regForm.fullName.trim() : regForm.picName.trim(),
+      phone_wa: regForm.phone.trim(),
+      gender: regRole === 'worker' ? regForm.gender : null,
+      birth_date: regRole === 'worker' ? regForm.birthDate || null : null,
+      company_name: regRole === 'company' ? regForm.companyName.trim() : null,
+      business_category: regRole === 'company' ? finalCat : null,
+      address: regRole === 'company' ? regForm.address.trim() : null,
+      city:
+        regRole === 'company'
+          ? regForm.city.trim() || 'Jakarta Selatan'
+          : 'Jakarta Selatan',
+      pic_name: regRole === 'company' ? regForm.picName.trim() : null,
+      referral_code: regForm.referralCode.trim() || null,
+    }
+
+    setSubmitting(true)
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: regForm.email.trim(),
         password: regForm.password,
+        options: { data: meta, emailRedirectTo: window.location.origin },
       })
-      if (error) return notify(error.message)
-      if (authData?.user) {
-        await supabase.from('profiles').insert({
-          id: authData.user.id,
-          role,
-          full_name: role === 'worker' ? regForm.fullName : regForm.picName,
-          email: regForm.email,
-          phone_wa: regForm.phone,
-          gender: role === 'worker' ? regForm.gender : null,
-          birth_date: role === 'worker' ? regForm.birthDate : null,
-          company_name: role === 'company' ? regForm.companyName : null,
-          business_category: role === 'company' ? finalCat : null,
-          address: role === 'company' ? regForm.address : null,
-          city: role === 'company' ? regForm.city : null,
-          pic_name: role === 'company' ? regForm.picName : null,
-          referral_code: regForm.referralCode || null,
+      if (error) {
+        setAuthNotice({ type: 'error', text: error.message })
+        return
+      }
+      if (!data?.session) {
+        setLoginEmail(regForm.email.trim())
+        setLoginPassword('')
+        setAuthView('login')
+        setAuthNotice({
+          type: 'info',
+          text: 'Akun berhasil dibuat! Cek email untuk konfirmasi, atau matikan "Confirm email" di Supabase.',
         })
+        return
+      }
+      const { error: upsertErr } = await supabase
+        .from('profiles')
+        .upsert({ id: data.user.id, email: regForm.email.trim(), ...meta }, { onConflict: 'id' })
+      if (upsertErr) {
+        setAuthNotice({
+          type: 'error',
+          text: 'Akun dibuat, tapi gagal simpan profil: ' + upsertErr.message,
+        })
+        return
+      }
+      setSession(data.session)
+      const ok = await loadSupabaseData(data.user)
+      if (ok) {
+        setAuthMode('supabase')
+        setActiveTab('home')
+        setActiveThread(null)
+        notify('Pendaftaran berhasil! Selamat datang di LOKA.')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault()
+    setAuthNotice(null)
+    if (!isSupabaseConfigured) {
+      setAuthNotice({ type: 'error', text: 'Supabase belum terhubung.' })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+        redirectTo: window.location.origin,
+      })
+      if (error) {
+        setAuthNotice({ type: 'error', text: error.message })
+        return
+      }
+      setAuthNotice({
+        type: 'info',
+        text: 'Tautan reset password dikirim ke ' + forgotEmail.trim(),
+      })
+      setAuthView('login')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    if (isReal && isSupabaseConfigured) {
+      await supabase.auth.signOut()
+    }
+    setSession(null)
+    setSbState(EMPTY_SB_STATE)
+    setAuthMode('none')
+    setDemoIsAdmin(false)
+    setActiveTab('home')
+    setActiveThread(null)
+    setAuthNotice(null)
+    notify('Berhasil keluar dari akun.')
+  }
+
+  // ==================== FEATURE HANDLERS ====================
+  const openWalletModal = (type, owner) => {
+    setWalletModal({ type, owner })
+    setWalletAmount('100000')
+    setWalletBank('BCA')
+    setWalletAccNumber('')
+    setWalletAccHolder(displayName)
+    setWalletNote('')
+    setWalletProof('')
+  }
+
+  const handleProofFile = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setProofLoading(true)
+    try {
+      const dataUrl = await compressProofImage(file)
+      setWalletProof(dataUrl)
+      notify('Bukti transfer siap dikirim.')
+    } catch (err) {
+      notify(err.message || 'Gagal memproses gambar.')
+    } finally {
+      setProofLoading(false)
+    }
+  }
+
+  const handleWalletSubmit = async (e) => {
+    e.preventDefault()
+    const amt = Math.round(Number(walletAmount) || 0)
+    if (amt < 10000) return notify('Nominal minimal Rp 10.000.')
+    const { type, owner } = walletModal
+
+    if (type === 'deposit' && isReal && !walletProof) {
+      return notify('Unggah foto bukti transfer terlebih dahulu.')
+    }
+    if (type === 'withdraw') {
+      if (!walletAccNumber.trim() || !walletAccHolder.trim()) {
+        return notify('Lengkapi nomor rekening dan nama pemilik.')
+      }
+      if (amt > balanceActive) {
+        return notify('Saldo Aktif tidak cukup.')
       }
     }
-    setIsLoggedIn(true)
-    setActiveTab('home')
-    notify('Pendaftaran berhasil!')
+
+    if (isReal && session?.user) {
+      setSubmitting(true)
+      try {
+        const { error } = await supabase.rpc('request_wallet_tx_rpc', {
+          p_type: type,
+          p_amount: amt,
+          p_bank_name: type === 'deposit' ? platformSettings.bankName || 'Transfer Bank' : walletBank,
+          p_account_number: type === 'withdraw' ? walletAccNumber.trim() : '',
+          p_account_holder: walletAccHolder.trim(),
+          p_proof_data: type === 'deposit' ? walletProof : '',
+          p_note: walletNote.trim(),
+        })
+        if (error) return notify(error.message)
+        await loadSupabaseData(session.user)
+        setWalletModal(null)
+        notify(
+          type === 'deposit'
+            ? 'Pengajuan deposit terkirim. Menunggu verifikasi admin.'
+            : 'Pengajuan withdraw terkirim & saldo ditahan hingga admin transfer.'
+        )
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    // Demo mode request
+    const fee =
+      type === 'deposit'
+        ? owner === 'company'
+          ? Math.round(amt * 0.015)
+          : 0
+        : owner === 'company'
+          ? Math.round(amt * 0.015)
+          : Math.round(amt * 0.03)
+    const net = type === 'deposit' ? amt + fee : amt - fee
+    const newReq = {
+      id: 'wr-' + Date.now(),
+      userId: owner === 'company' ? 'demo-co-2' : 'demo-wk-me',
+      ownerRole: owner,
+      reqType: type,
+      grossAmount: amt,
+      feeAmount: fee,
+      netAmount: net,
+      bankName: type === 'deposit' ? platformSettings.bankName : walletBank,
+      accountNumber: type === 'withdraw' ? walletAccNumber.trim() : '',
+      accountHolder: walletAccHolder.trim(),
+      proofData: type === 'deposit' ? walletProof : '',
+      note: walletNote.trim(),
+      adminNote: '',
+      status: 'pending',
+      createdAt: 'Baru saja',
+    }
+    setDemoData((prev) => ({
+      ...prev,
+      workerBalanceActive:
+        owner === 'worker' && type === 'withdraw'
+          ? prev.workerBalanceActive - amt
+          : prev.workerBalanceActive,
+      companyBalanceActive:
+        owner === 'company' && type === 'withdraw'
+          ? prev.companyBalanceActive - amt
+          : prev.companyBalanceActive,
+      walletRequests: [newReq, ...(prev.walletRequests || [])],
+    }))
+    setWalletModal(null)
+    notify('Pengajuan dikirim (cek di Admin Panel -> Demo Admin).')
+  }
+
+  // ==================== ADMIN HANDLERS ====================
+  const handleAdminReview = async (req, action) => {
+    const note = (adminNotes[req.id] || '').trim()
+    if (isReal && session?.user) {
+      setSubmitting(true)
+      try {
+        const { error } = await supabase.rpc('admin_review_wallet_request_rpc', {
+          p_request_id: req.id,
+          p_action: action,
+          p_admin_note: note,
+        })
+        if (error) return notify(error.message)
+        await loadSupabaseData(session.user)
+        setAdminNotes((prev) => ({ ...prev, [req.id]: '' }))
+        notify(
+          action === 'approve'
+            ? `${req.reqType === 'deposit' ? 'Deposit' : 'Withdraw'} disetujui.`
+            : `${req.reqType === 'deposit' ? 'Deposit' : 'Withdraw'} ditolak.`
+        )
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    // Demo mode review
+    setDemoData((prev) => {
+      let wAct = prev.workerBalanceActive
+      let cAct = prev.companyBalanceActive
+      const nextLedger = [...prev.ledger]
+      if (req.reqType === 'deposit' && action === 'approve') {
+        if (req.ownerRole === 'company') cAct += req.grossAmount
+        else wAct += req.grossAmount
+        nextLedger.unshift({
+          id: 'tx-' + Date.now(),
+          userId: req.userId,
+          owner: req.ownerRole,
+          type: 'deposit',
+          gross: req.grossAmount,
+          fee: req.feeAmount,
+          net: req.grossAmount,
+          note: `Deposit disetujui admin (demo)`,
+          createdAt: 'Hari ini',
+        })
+      } else if (req.reqType === 'withdraw' && action === 'approve') {
+        nextLedger.unshift({
+          id: 'tx-' + Date.now(),
+          userId: req.userId,
+          owner: req.ownerRole,
+          type: 'withdraw',
+          gross: req.grossAmount,
+          fee: req.feeAmount,
+          net: req.netAmount,
+          note: `Withdraw dikirim ke ${req.bankName} ${req.accountNumber}`,
+          createdAt: 'Hari ini',
+        })
+      } else if (req.reqType === 'withdraw' && action === 'reject') {
+        if (req.ownerRole === 'company') cAct += req.grossAmount
+        else wAct += req.grossAmount
+        nextLedger.unshift({
+          id: 'tx-' + Date.now(),
+          userId: req.userId,
+          owner: req.ownerRole,
+          type: 'refund',
+          gross: req.grossAmount,
+          fee: 0,
+          net: req.grossAmount,
+          note: `Pengembalian withdraw ditolak (demo)`,
+          createdAt: 'Hari ini',
+        })
+      }
+      return {
+        ...prev,
+        workerBalanceActive: wAct,
+        companyBalanceActive: cAct,
+        ledger: nextLedger,
+        walletRequests: (prev.walletRequests || []).map((r) =>
+          r.id === req.id
+            ? { ...r, status: action === 'approve' ? 'approved' : 'rejected', adminNote: note }
+            : r
+        ),
+      }
+    })
+    setAdminNotes((prev) => ({ ...prev, [req.id]: '' }))
+    notify(action === 'approve' ? 'Pengajuan disetujui (Demo).' : 'Pengajuan ditolak (Demo).')
+  }
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault()
+    if (isReal && session?.user) {
+      setSubmitting(true)
+      try {
+        const { error } = await supabase.rpc('admin_update_settings_rpc', {
+          p_bank_name: settingsForm.bankName,
+          p_account_number: settingsForm.bankAccountNumber,
+          p_account_holder: settingsForm.bankAccountHolder,
+          p_admin_whatsapp: settingsForm.adminWhatsapp,
+          p_instruction: settingsForm.depositInstruction,
+        })
+        if (error) return notify(error.message)
+        await loadSupabaseData(session.user)
+        notify('Rekening tujuan LOKA berhasil disimpan.')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+    setDemoData((prev) => ({ ...prev, settings: { ...settingsForm } }))
+    notify('Pengaturan rekening disimpan (Demo).')
+  }
+
+  const handleCloseShiftRefund = async (shift) => {
+    if (isReal && session?.user) {
+      const { error } = await supabase.rpc('close_shift_refund_rpc', {
+        p_shift_id: shift.id,
+      })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      notify('Shift ditutup & sisa slot direfund ke Saldo Aktif.')
+      return
+    }
+    const refund = Math.max(0, shift.spotsRemaining) * shift.grossPay
+    setDemoData((prev) => ({
+      ...prev,
+      companyBalanceProcess: Math.max(0, prev.companyBalanceProcess - refund),
+      companyBalanceActive: prev.companyBalanceActive + refund,
+      shifts: prev.shifts.map((s) =>
+        s.id === shift.id ? { ...s, status: 'closed', spotsRemaining: 0 } : s
+      ),
+      ledger:
+        refund > 0
+          ? [
+              {
+                id: 'tx-' + Date.now(),
+                userId: 'demo-co-2',
+                owner: 'company',
+                type: 'refund',
+                gross: refund,
+                fee: 0,
+                net: refund,
+                note: `Refund sisa slot: ${shift.title}`,
+                createdAt: 'Hari ini',
+              },
+              ...prev.ledger,
+            ]
+          : prev.ledger,
+    }))
+    notify(
+      refund > 0
+        ? `Shift ditutup & ${formatRp(refund)} kembali ke Saldo Aktif.`
+        : 'Shift ditutup.'
+    )
+  }
+
+  // ==================== OTHER APP HANDLERS ====================
+  const handleSelectCity = async (city) => {
+    setShowLocationModal(false)
+    if (isReal && myUserId) {
+      setSbState((prev) => ({ ...prev, location: city }))
+      await supabase.from('profiles').update({ city }).eq('id', myUserId)
+    } else {
+      setDemoData((prev) => ({ ...prev, location: city }))
+    }
+    notify(`Lokasi diubah ke ${city}.`)
   }
 
   const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
-      return notify('Browser tidak mendukung deteksi lokasi GPS.')
-    }
+    if (!navigator.geolocation) return notify('Browser tidak mendukung deteksi lokasi GPS.')
     setLocLoading(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords
-        const label = `Sekitar GPS (${latitude.toFixed(2)}, ${longitude.toFixed(2)})`
-        setData((prev) => ({ ...prev, location: label }))
+        const label = `GPS (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`
+        if (isReal) setSbState((prev) => ({ ...prev, location: label }))
+        else setDemoData((prev) => ({ ...prev, location: label }))
         setLocLoading(false)
         setShowLocationModal(false)
         notify('Lokasi HP berhasil terdeteksi.')
@@ -539,52 +1565,107 @@ export default function App() {
     )
   }
 
-  const handleMarkAllNotifRead = () => {
-    setData((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) => ({ ...n, unread: false })),
-    }))
+  const handleMarkAllNotifRead = async () => {
+    if (isReal && myUserId) {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', myUserId)
+        .eq('is_read', false)
+      if (error) return notify(error.message)
+      setSbState((prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) => ({ ...n, unread: false })),
+      }))
+    } else {
+      setDemoData((prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) => ({ ...n, unread: false })),
+      }))
+    }
     notify('Semua notifikasi ditandai sudah dibaca.')
   }
 
-  const handleOpenThread = (threadId) => {
-    setActiveThreadId(threadId)
-    setData((prev) => ({
-      ...prev,
-      threads: prev.threads.map((t) =>
-        t.id === threadId ? { ...t, unread: 0 } : t
-      ),
-    }))
+  const handleOpenThread = async (peerId, name, roleLabel) => {
+    setActiveThread({ id: peerId, name, roleLabel })
+    setActiveTab('messages')
+    if (isReal && myUserId) {
+      await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('sender_id', peerId)
+        .eq('receiver_id', myUserId)
+        .eq('is_read', false)
+      setSbState((prev) => ({
+        ...prev,
+        messages: prev.messages.map((m) =>
+          m.sender_id === peerId && m.receiver_id === myUserId
+            ? { ...m, is_read: true }
+            : m
+        ),
+      }))
+    } else {
+      setDemoData((prev) => {
+        const exists = prev.threads.some((t) => t.id === peerId)
+        return {
+          ...prev,
+          threads: exists
+            ? prev.threads.map((t) => (t.id === peerId ? { ...t, unread: 0 } : t))
+            : [{ id: peerId, name, roleLabel, unread: 0, messages: [] }, ...prev.threads],
+        }
+      })
+    }
   }
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault()
     const text = chatDraft.trim()
-    if (!text || !activeThreadId) return
-    const newMsg = {
-      id: 'm-' + Date.now(),
-      sender: 'me',
-      text,
-      time: getNowTime(),
+    if (!text || !activeThread) return
+    if (isReal && myUserId) {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          sender_id: myUserId,
+          receiver_id: activeThread.id,
+          sender_name: displayName,
+          receiver_name: activeThread.name,
+          body: text,
+        })
+        .select('*')
+        .single()
+      if (error) return notify('Gagal kirim pesan: ' + error.message)
+      setSbState((prev) => ({ ...prev, messages: [...prev.messages, data] }))
+      setChatDraft('')
+      return
     }
-    setData((prev) => ({
+    const newMsg = { id: 'm-' + Date.now(), sender: 'me', text, time: getNowTime() }
+    setDemoData((prev) => ({
       ...prev,
       threads: prev.threads.map((t) =>
-        t.id === activeThreadId
-          ? { ...t, messages: [...t.messages, newMsg] }
-          : t
+        t.id === activeThread.id ? { ...t, messages: [...t.messages, newMsg] } : t
       ),
     }))
     setChatDraft('')
   }
 
-  const handleBookShift = (shift) => {
-    if (data.bookings.some((b) => b.shiftId === shift.id && b.workerName === data.workerProfile.name)) {
+  const handleBookShift = async (shift) => {
+    if (isReal && session?.user) {
+      const { error } = await supabase.rpc('book_shift_rpc', { p_shift_id: shift.id })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      setSelectedShift(null)
+      notify('Shift diambil & masuk ke tab Jadwal.')
+      return
+    }
+    if (
+      demoData.bookings.some(
+        (b) => b.shiftId === shift.id && b.workerName === demoData.workerProfile.name
+      )
+    ) {
       return notify('Shift ini sudah kamu ambil.')
     }
     if (shift.spotsRemaining <= 0) return notify('Slot shift sudah penuh.')
-
-    setData((prev) => ({
+    setDemoData((prev) => ({
       ...prev,
       workerBalanceProcess: prev.workerBalanceProcess + shift.grossPay,
       shifts: prev.shifts.map((s) =>
@@ -594,6 +1675,8 @@ export default function App() {
         {
           id: 'bk-' + Date.now(),
           shiftId: shift.id,
+          workerId: 'demo-wk-me',
+          companyId: shift.companyId,
           title: shift.title,
           companyName: shift.companyName,
           workerName: prev.workerProfile.name,
@@ -603,43 +1686,39 @@ export default function App() {
         },
         ...prev.bookings,
       ],
-      notifications: [
-        {
-          id: 'nt-' + Date.now(),
-          title: 'Shift berhasil diambil',
-          body: `${shift.title} di ${shift.companyName} masuk ke tab Jadwal.`,
-          time: 'Baru saja',
-          unread: true,
-        },
-        ...prev.notifications,
-      ],
     }))
     setSelectedShift(null)
     notify('Shift diambil & masuk ke tab Jadwal.')
   }
 
-  const handleWorkerFinishShift = (bookingId) => {
-    setData((prev) => ({
+  const handleWorkerFinishShift = async (bookingId) => {
+    if (isReal && session?.user) {
+      const { error } = await supabase.rpc('finish_shift_rpc', { p_booking_id: bookingId })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      notify('Shift selesai. Menunggu Persetujuan Mitra.')
+      return
+    }
+    setDemoData((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) =>
         b.id === bookingId ? { ...b, status: 'waiting_approval' } : b
       ),
-      notifications: [
-        {
-          id: 'nt-' + Date.now(),
-          title: 'Shift selesai diajukan',
-          body: 'Status berubah menjadi Menunggu Persetujuan Mitra.',
-          time: 'Baru saja',
-          unread: true,
-        },
-        ...prev.notifications,
-      ],
     }))
     notify('Shift selesai. Menunggu Persetujuan Mitra.')
   }
 
-  const handleCompanyApprovePayment = (booking) => {
-    setData((prev) => ({
+  const handleCompanyApprovePayment = async (booking) => {
+    if (isReal && session?.user) {
+      const { error } = await supabase.rpc('approve_shift_payment_rpc', {
+        p_booking_id: booking.id,
+      })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      notify('Pembayaran disetujui & cair ke Saldo Aktif pekerja.')
+      return
+    }
+    setDemoData((prev) => ({
       ...prev,
       workerBalanceProcess: Math.max(0, prev.workerBalanceProcess - booking.grossPay),
       workerBalanceActive: prev.workerBalanceActive + booking.grossPay,
@@ -655,6 +1734,7 @@ export default function App() {
       ledger: [
         {
           id: 'tx-' + Date.now(),
+          userId: 'demo-wk-me',
           owner: 'worker',
           type: 'release',
           gross: booking.grossPay,
@@ -665,47 +1745,46 @@ export default function App() {
         },
         ...prev.ledger,
       ],
-      notifications: [
-        {
-          id: 'nt-' + Date.now(),
-          title: 'Pembayaran Disetujui',
-          body: `${formatRp(booking.grossPay)} dari ${booking.title} sudah masuk Saldo Aktif.`,
-          time: 'Baru saja',
-          unread: true,
-        },
-        ...prev.notifications,
-      ],
     }))
     notify('Pembayaran disetujui & cair ke Saldo Aktif pekerja.')
   }
 
-  const handleToggleShiftStatus = (shiftId) => {
-    setData((prev) => ({
-      ...prev,
-      shifts: prev.shifts.map((s) =>
-        s.id === shiftId
-          ? { ...s, status: s.status === 'closed' ? 'open' : 'closed' }
-          : s
-      ),
-    }))
-    notify('Status lowongan diperbarui.')
-  }
-
-  const handleCreateShift = (e) => {
+  const handleCreateShift = async (e) => {
     e.preventDefault()
     const gross = Math.max(50000, Number(shiftForm.grossPay) || 0)
     const spots = Math.max(1, Number(shiftForm.spots) || 1)
+    if (isReal && session?.user) {
+      const { error } = await supabase.rpc('create_shift_rpc', {
+        p_title: shiftForm.title.trim(),
+        p_category: shiftForm.category,
+        p_city: currentLocation,
+        p_shift_date: shiftForm.date,
+        p_start_time: shiftForm.startTime,
+        p_end_time: shiftForm.endTime,
+        p_gross_pay: gross,
+        p_spots: spots,
+        p_description: shiftForm.description.trim(),
+        p_requirements: shiftForm.requirements.trim(),
+      })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      setShiftForm({ ...shiftForm, title: '', description: '', requirements: '' })
+      setActiveTab('home')
+      notify('Shift berhasil tayang & dana masuk ke Saldo Proses.')
+      return
+    }
     const totalLock = gross * spots
-    if (data.companyBalanceActive < totalLock) {
+    if (demoData.companyBalanceActive < totalLock) {
       return notify('Saldo Aktif perusahaan kurang. Silakan Deposit dahulu.')
     }
     const newShift = {
       id: 'sh-' + Date.now(),
-      title: shiftForm.title,
-      companyName: data.companyProfile.name,
+      companyId: 'demo-co-2',
+      title: shiftForm.title.trim(),
+      companyName: demoData.companyProfile.name,
       category: shiftForm.category,
-      city: data.location,
-      area: `${data.location} • Baru`,
+      city: currentLocation,
+      area: `${currentLocation} • Baru`,
       date: shiftForm.date,
       startsIn: 'Baru tayang',
       startTime: shiftForm.startTime,
@@ -716,23 +1795,22 @@ export default function App() {
       spotsRemaining: spots,
       status: 'open',
       description:
-        shiftForm.description || 'Membantu operasional shift sesuai arahan PIC di lokasi.',
+        shiftForm.description.trim() ||
+        'Membantu operasional shift sesuai arahan PIC di lokasi.',
       requirements:
-        shiftForm.requirements || 'Berpakaian rapi dan datang 15 menit sebelum mulai.',
+        shiftForm.requirements.trim() ||
+        'Berpakaian rapi dan datang 15 menit sebelum mulai.',
       perks: ['Air mineral', 'Pembayaran jelas'],
     }
-    setData((prev) => ({
+    setDemoData((prev) => ({
       ...prev,
       companyBalanceActive: prev.companyBalanceActive - totalLock,
       companyBalanceProcess: prev.companyBalanceProcess + totalLock,
       shifts: [newShift, ...prev.shifts],
-      companyProfile: {
-        ...prev.companyProfile,
-        totalShiftsPosted: prev.companyProfile.totalShiftsPosted + 1,
-      },
       ledger: [
         {
           id: 'tx-' + Date.now(),
+          userId: 'demo-co-2',
           owner: 'company',
           type: 'lock',
           gross: totalLock,
@@ -749,107 +1827,25 @@ export default function App() {
     notify('Shift berhasil tayang & dana masuk ke Saldo Proses.')
   }
 
-  const handleWalletSubmit = (e) => {
-    e.preventDefault()
-    const amt = Math.max(10000, Number(walletAmount) || 0)
-    const { type, owner } = walletModal
-
-    if (owner === 'worker') {
-      if (type === 'deposit') {
-        setData((prev) => ({
-          ...prev,
-          workerBalanceActive: prev.workerBalanceActive + amt,
-          ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'worker',
-              type: 'deposit',
-              gross: amt,
-              fee: 0,
-              net: amt,
-              note: 'Deposit saldo pekerja',
-              createdAt: 'Hari ini',
-            },
-            ...prev.ledger,
-          ],
-        }))
-        notify(`Deposit ${formatRp(amt)} berhasil.`)
-      } else {
-        if (amt > data.workerBalanceActive) return notify('Saldo Aktif tidak cukup.')
-        const fee = Math.round(amt * 0.03)
-        const net = amt - fee
-        setData((prev) => ({
-          ...prev,
-          workerBalanceActive: prev.workerBalanceActive - amt,
-          ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'worker',
-              type: 'withdraw',
-              gross: amt,
-              fee,
-              net,
-              note: 'Withdraw pekerja (potongan -3%)',
-              createdAt: 'Hari ini',
-            },
-            ...prev.ledger,
-          ],
-        }))
-        notify(`Withdraw diproses. Bersih diterima ${formatRp(net)}.`)
-      }
-    } else {
-      if (type === 'deposit') {
-        const fee = Math.round(amt * 0.015)
-        const total = amt + fee
-        setData((prev) => ({
-          ...prev,
-          companyBalanceActive: prev.companyBalanceActive + amt,
-          ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'company',
-              type: 'deposit',
-              gross: amt,
-              fee,
-              net: total,
-              note: 'Deposit mitra (+1,5% biaya layanan)',
-              createdAt: 'Hari ini',
-            },
-            ...prev.ledger,
-          ],
-        }))
-        notify(`Deposit masuk ${formatRp(amt)} (total bayar ${formatRp(total)}).`)
-      } else {
-        if (amt > data.companyBalanceActive) return notify('Saldo Aktif tidak cukup.')
-        const fee = Math.round(amt * 0.015)
-        const net = amt - fee
-        setData((prev) => ({
-          ...prev,
-          companyBalanceActive: prev.companyBalanceActive - amt,
-          ledger: [
-            {
-              id: 'tx-' + Date.now(),
-              owner: 'company',
-              type: 'withdraw',
-              gross: amt,
-              fee,
-              net,
-              note: 'Withdraw mitra (potongan -1,5%)',
-              createdAt: 'Hari ini',
-            },
-            ...prev.ledger,
-          ],
-        }))
-        notify(`Withdraw diproses. Bersih diterima ${formatRp(net)}.`)
-      }
-    }
-    setWalletModal(null)
-  }
-
-  const handleReviewSubmit = (e) => {
+  const handleReviewSubmit = async (e) => {
     e.preventDefault()
     if (!reviewModal) return
-    setData((prev) => ({
+    if (isReal && session?.user && reviewModal.targetId) {
+      const { error } = await supabase.rpc('submit_review_rpc', {
+        p_target_id: reviewModal.targetId,
+        p_booking_id: reviewModal.bookingId || null,
+        p_rating: reviewRating,
+        p_comment: reviewComment.trim(),
+      })
+      if (error) return notify(error.message)
+      await loadSupabaseData(session.user)
+      setReviewComment('')
+      setReviewRating(5)
+      setReviewModal(null)
+      notify('Ulasan & rating terkirim.')
+      return
+    }
+    setDemoData((prev) => ({
       ...prev,
       reviews: [
         {
@@ -869,8 +1865,683 @@ export default function App() {
     notify('Ulasan & rating terkirim.')
   }
 
+  // ==================== LOADING SCREEN ====================
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4 gap-3">
+        <LokaMark squircle={true} size={48} />
+        <p className="text-xs font-bold text-[#737373]">Memuat akun LOKA...</p>
+      </div>
+    )
+  }
+
+  // ==================== ADMIN PANEL ROUTE (#/admin-loka) ====================
+  if (isAdminRoute) {
+    if (authMode === 'none') {
+      return (
+        <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4">
+          {toast && (
+            <div className="fixed top-4 z-50 bg-[#111111] text-white text-xs font-bold px-4 py-2.5 rounded-full">
+              {toast}
+            </div>
+          )}
+          <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <LokaMark squircle={true} size={42} />
+                <div>
+                  <h1 className="text-lg font-extrabold leading-none">LOKA Admin</h1>
+                  <p className="text-xs text-[#737373] mt-0.5">Panel Verifikasi Dana</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={goToApp}
+                className="text-xs font-bold text-[#737373] hover:text-[#111111]"
+              >
+                Ke App
+              </button>
+            </div>
+
+            {authNotice && (
+              <div className="rounded-2xl p-3 text-xs font-semibold border bg-[#FF621E]/10 border-[#FF621E]/40 text-[#111111]">
+                {authNotice.text}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold">Email Admin</label>
+                <input
+                  type="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin@email.com"
+                  className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
+                />
+              </div>
+              <PasswordInput
+                label="Password"
+                value={loginPassword}
+                onChange={setLoginPassword}
+                placeholder="Masukkan password admin"
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-11 rounded-full bg-[#111111] text-white text-sm font-extrabold disabled:opacity-60"
+              >
+                {submitting ? 'Memverifikasi...' : 'Masuk Admin Panel'}
+              </button>
+            </form>
+
+            <div className="pt-3 border-t border-[#E5E5E5] space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoIsAdmin(true)
+                  setAuthMode('demo')
+                  setSettingsForm(demoData.settings || DEFAULT_SETTINGS)
+                }}
+                className="w-full py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
+              >
+                Buka Demo Admin (Data Lokal)
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    if (!isAdminUser) {
+      return (
+        <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6 space-y-4 text-center">
+            <ShieldCheck className="w-10 h-10 text-[#FF621E] mx-auto" />
+            <h2 className="text-lg font-extrabold">Akses Admin Ditolak</h2>
+            <p className="text-xs text-[#525252] leading-relaxed">
+              Akun <strong>{session?.user?.email || 'ini'}</strong> belum terdaftar sebagai
+              admin (`is_admin = true`). Jalankan perintah Bagian C pada file SQL di
+              Supabase SQL Editor untuk mengaktifkan akses admin.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={goToApp}
+                className="py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
+              >
+                Kembali ke App
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2.5 rounded-full bg-[#111111] text-white text-xs font-bold"
+              >
+                Keluar Akun
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    const visibleReqs = allWalletRequests.filter(
+      (r) =>
+        r.reqType === adminTab &&
+        (adminReqFilter === 'all' || r.status === adminReqFilter)
+    )
+    const usersList = (isReal ? sbState.allProfiles : Object.values(profileById)).filter(
+      (p) => {
+        const q = adminUserSearch.trim().toLowerCase()
+        if (!q) return true
+        return (
+          String(p.full_name || '').toLowerCase().includes(q) ||
+          String(p.company_name || '').toLowerCase().includes(q) ||
+          String(p.email || '').toLowerCase().includes(q)
+        )
+      }
+    )
+
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] pb-16">
+        {toast && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#111111] text-white text-xs font-bold px-4 py-2.5 rounded-full whitespace-nowrap">
+            {toast}
+          </div>
+        )}
+
+        <header className="sticky top-0 z-30 bg-[#111111] text-white">
+          <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <LokaMark size={26} />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold leading-none truncate">
+                  Admin LOKA
+                </p>
+                <p className="text-[10px] text-white/60 mt-0.5 truncate">
+                  {isDemo ? 'Mode Demo Lokal' : session?.user?.email}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isReal && (
+                <button
+                  type="button"
+                  onClick={() => session?.user && loadSupabaseData(session.user)}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+                  aria-label="Muat ulang"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={goToApp}
+                className="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold"
+              >
+                App
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"
+                aria-label="Keluar"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
+          {/* Admin tabs */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {[
+              { id: 'overview', label: 'Ringkasan', icon: ShieldCheck },
+              {
+                id: 'deposit',
+                label: `Deposit (${adminStats.pendDepCount})`,
+                icon: ArrowDownLeft,
+              },
+              {
+                id: 'withdraw',
+                label: `Withdraw (${adminStats.pendWdCount})`,
+                icon: ArrowUpRight,
+              },
+              { id: 'data', label: 'User & Shift', icon: Users },
+              { id: 'settings', label: 'Rekening', icon: Settings },
+            ].map((t) => {
+              const Icon = t.icon
+              const active = adminTab === t.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAdminTab(t.id)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 border ${
+                    active
+                      ? 'bg-[#FF621E] text-white border-[#FF621E]'
+                      : 'bg-white text-[#111111] border-[#E5E5E5]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" /> {t.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {adminTab === 'overview' && (
+            <div className="space-y-3">
+              <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-2 tabular-nums">
+                <p className="text-xs text-white/60">
+                  Total Dana Escrow Beredar (Wajib Ada di Rekening)
+                </p>
+                <p className="text-3xl font-extrabold">{formatRp(adminStats.escrowLiability)}</p>
+                <p className="text-xs text-[#FF621E] font-bold pt-1">
+                  Akumulasi Biaya Layanan Platform: {formatRp(adminStats.totalFeeEarned)}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminTab('deposit')
+                    setAdminReqFilter('pending')
+                  }}
+                  className="text-left bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-1 hover:border-[#FF621E]"
+                >
+                  <p className="text-[11px] font-bold text-[#737373]">Deposit Pending</p>
+                  <p className="text-2xl font-extrabold text-[#FF621E]">
+                    {adminStats.pendDepCount}
+                  </p>
+                  <p className="text-xs font-semibold text-[#111111]">
+                    {formatRp(adminStats.pendDepSum)}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminTab('withdraw')
+                    setAdminReqFilter('pending')
+                  }}
+                  className="text-left bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-1 hover:border-[#FF621E]"
+                >
+                  <p className="text-[11px] font-bold text-[#737373]">Withdraw Pending</p>
+                  <p className="text-2xl font-extrabold text-[#111111]">
+                    {adminStats.pendWdCount}
+                  </p>
+                  <p className="text-xs font-semibold text-[#525252]">
+                    {formatRp(adminStats.pendWdSum)}
+                  </p>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                <div className="bg-white border border-[#E5E5E5] rounded-2xl p-3">
+                  <div className="text-lg font-extrabold">{adminStats.totalWorkers}</div>
+                  <div className="text-[10px] text-[#737373]">Pekerja</div>
+                </div>
+                <div className="bg-white border border-[#E5E5E5] rounded-2xl p-3">
+                  <div className="text-lg font-extrabold">{adminStats.totalCompanies}</div>
+                  <div className="text-[10px] text-[#737373]">Mitra</div>
+                </div>
+                <div className="bg-white border border-[#E5E5E5] rounded-2xl p-3">
+                  <div className="text-lg font-extrabold">{adminStats.openShifts}</div>
+                  <div className="text-[10px] text-[#737373]">Shift Aktif</div>
+                </div>
+              </div>
+
+              {!platformSettings.bankAccountNumber && (
+                <div className="bg-[#FF621E]/10 border border-[#FF621E]/40 rounded-2xl p-4 text-xs space-y-2">
+                  <p className="font-extrabold text-[#111111]">
+                    Rekening Penampungan Belum Diatur
+                  </p>
+                  <p className="text-[#525252]">
+                    Isi nama bank, nomor rekening, dan atas nama supaya Mitra tahu tujuan
+                    transfer saat klik Deposit.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAdminTab('settings')}
+                    className="px-3.5 py-1.5 rounded-full bg-[#FF621E] text-white font-bold"
+                  >
+                    Atur Rekening Sekarang
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {(adminTab === 'deposit' || adminTab === 'withdraw') && (
+            <div className="space-y-3">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { id: 'pending', label: 'Menunggu' },
+                  { id: 'approved', label: 'Disetujui' },
+                  { id: 'rejected', label: 'Ditolak' },
+                  { id: 'all', label: 'Semua' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setAdminReqFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                      adminReqFilter === f.id
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-white text-[#525252] border-[#E5E5E5]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {visibleReqs.length === 0 ? (
+                <div className="bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-8 text-center text-xs text-[#737373]">
+                  Tidak ada pengajuan {adminTab} di status ini.
+                </div>
+              ) : (
+                visibleReqs.map((req) => {
+                  const prof = profileById[req.userId]
+                  const userLabel = prof
+                    ? req.ownerRole === 'company'
+                      ? prof.company_name || prof.full_name || 'Mitra Bisnis'
+                      : prof.full_name || 'Pekerja'
+                    : req.accountHolder || 'Pengguna LOKA'
+                  return (
+                    <div
+                      key={req.id}
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3 text-xs"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-[#FF621E]">
+                            {req.ownerRole === 'company' ? 'Mitra Bisnis' : 'Pekerja'} •{' '}
+                            {req.createdAt}
+                          </span>
+                          <h3 className="text-sm font-extrabold text-[#111111]">
+                            {userLabel}
+                          </h3>
+                          {prof?.email && (
+                            <p className="text-[11px] text-[#737373]">{prof.email}</p>
+                          )}
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            req.status === 'pending'
+                              ? 'bg-[#FF621E]/15 text-[#FF621E]'
+                              : req.status === 'approved'
+                                ? 'bg-[#111111] text-white'
+                                : 'bg-[#E5E5E5] text-[#525252]'
+                          }`}
+                        >
+                          {req.status === 'pending'
+                            ? 'Menunggu'
+                            : req.status === 'approved'
+                              ? 'Disetujui'
+                              : 'Ditolak'}
+                        </span>
+                      </div>
+
+                      <div className="bg-[#F7F7F7] rounded-xl p-3 space-y-1 tabular-nums">
+                        <div className="flex justify-between">
+                          <span>Nominal saldo</span>
+                          <strong>{formatRp(req.grossAmount)}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Biaya layanan</span>
+                          <strong>{formatRp(req.feeAmount)}</strong>
+                        </div>
+                        <div className="flex justify-between pt-1 border-t border-[#E5E5E5]">
+                          <span>
+                            {req.reqType === 'deposit'
+                              ? 'Wajib masuk rekening'
+                              : 'Wajib transfer bersih'}
+                          </span>
+                          <strong className="text-[#FF621E]">
+                            {formatRp(req.netAmount)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {req.reqType === 'withdraw' && (
+                        <div className="border border-[#E5E5E5] rounded-xl p-3 space-y-1">
+                          <div className="flex justify-between items-center">
+                            <span className="font-bold text-[#111111]">
+                              {req.bankName} — {req.accountNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyText(req.accountNumber, 'No. Rekening')}
+                              className="text-[11px] font-bold text-[#FF621E] flex items-center gap-1"
+                            >
+                              <Copy className="w-3 h-3" /> Salin
+                            </button>
+                          </div>
+                          <p className="text-[#525252]">a.n. {req.accountHolder}</p>
+                        </div>
+                      )}
+
+                      {req.note && (
+                        <p className="text-[#525252]">
+                          <strong>Catatan user:</strong> {req.note}
+                        </p>
+                      )}
+
+                      {req.proofData && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewProof(req.proofData)}
+                          className="w-full border border-[#E5E5E5] rounded-xl p-2 flex items-center gap-2 hover:border-[#111111]"
+                        >
+                          <img
+                            src={req.proofData}
+                            alt="Bukti transfer"
+                            className="w-12 h-12 object-cover rounded-lg border border-[#E5E5E5]"
+                          />
+                          <span className="font-bold text-[#111111] flex items-center gap-1">
+                            <ImageIcon className="w-3.5 h-3.5" /> Lihat Bukti Transfer
+                          </span>
+                        </button>
+                      )}
+
+                      {req.adminNote && req.status !== 'pending' && (
+                        <p className="text-[#525252]">
+                          <strong>Catatan admin:</strong> {req.adminNote}
+                        </p>
+                      )}
+
+                      {req.status === 'pending' && (
+                        <div className="space-y-2 pt-2 border-t border-[#E5E5E5]">
+                          <input
+                            placeholder="Catatan admin / alasan tolak / ref transfer (opsional)"
+                            value={adminNotes[req.id] || ''}
+                            onChange={(e) =>
+                              setAdminNotes((prev) => ({
+                                ...prev,
+                                [req.id]: e.target.value,
+                              }))
+                            }
+                            className="w-full h-9 rounded-xl border border-[#E5E5E5] px-3 text-xs"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => handleAdminReview(req, 'reject')}
+                              className="py-2 rounded-full border border-[#E5E5E5] text-[#111111] font-bold flex items-center justify-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" /> Tolak
+                            </button>
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => handleAdminReview(req, 'approve')}
+                              className="py-2 rounded-full bg-[#FF621E] text-white font-extrabold flex items-center justify-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" />{' '}
+                              {req.reqType === 'deposit' ? 'Setujui' : 'Sudah Transfer'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          )}
+
+          {adminTab === 'data' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <h2 className="text-sm font-extrabold">Pengguna Terdaftar</h2>
+                <input
+                  value={adminUserSearch}
+                  onChange={(e) => setAdminUserSearch(e.target.value)}
+                  placeholder="Cari nama / brand / email..."
+                  className="w-full h-10 rounded-full border border-[#E5E5E5] bg-white px-4 text-xs"
+                />
+                <div className="space-y-2">
+                  {usersList.map((u, idx) => (
+                    <div
+                      key={u.id || idx}
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-3.5 flex justify-between items-center gap-2 text-xs tabular-nums"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-extrabold truncate">
+                          {u.company_name || u.full_name || 'Pengguna'}
+                          {u.is_admin ? ' (Admin)' : ''}
+                        </p>
+                        <p className="text-[11px] text-[#737373] truncate">
+                          {u.role} • {u.email || '-'}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-extrabold">
+                          {formatRp(u.balance_active || 0)}
+                        </p>
+                        <p className="text-[10px] text-[#737373]">
+                          Proses: {formatRp(u.balance_process || 0)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="text-sm font-extrabold">Moderasi Shift</h2>
+                {allShifts.length === 0 ? (
+                  <p className="text-xs text-[#737373] bg-white border border-[#E5E5E5] rounded-2xl p-4 text-center">
+                    Belum ada shift.
+                  </p>
+                ) : (
+                  allShifts.map((s) => (
+                    <div
+                      key={s.id}
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-3.5 flex justify-between items-center gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-extrabold truncate">{s.title}</p>
+                        <p className="text-[11px] text-[#737373]">
+                          {s.companyName} • Sisa {s.spotsRemaining}/{s.spotsTotal} slot •{' '}
+                          {s.status}
+                        </p>
+                      </div>
+                      {s.status !== 'closed' && (
+                        <button
+                          type="button"
+                          onClick={() => handleCloseShiftRefund(s)}
+                          className="px-3 py-1.5 rounded-full border border-[#E5E5E5] font-bold shrink-0"
+                        >
+                          Tutup &amp; Refund
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {adminTab === 'settings' && (
+            <form
+              onSubmit={handleSaveSettings}
+              className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-3 text-xs"
+            >
+              <h2 className="text-base font-extrabold">Rekening Penampungan LOKA</h2>
+              <p className="text-[#737373] leading-relaxed">
+                Informasi ini otomatis ditampilkan kepada Mitra dan Pekerja di layar
+                Deposit.
+              </p>
+              <div className="space-y-1">
+                <label className="font-bold">Nama Bank / E-Wallet</label>
+                <input
+                  required
+                  placeholder="Contoh: BCA"
+                  value={settingsForm.bankName}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, bankName: e.target.value })
+                  }
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold">Nomor Rekening</label>
+                <input
+                  required
+                  placeholder="Contoh: 1234567890"
+                  value={settingsForm.bankAccountNumber}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      bankAccountNumber: e.target.value,
+                    })
+                  }
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold">Nama Pemilik Rekening</label>
+                <input
+                  required
+                  placeholder="Contoh: Geraldi Rizki Akbar"
+                  value={settingsForm.bankAccountHolder}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      bankAccountHolder: e.target.value,
+                    })
+                  }
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold">No. WhatsApp Admin (opsional)</label>
+                <input
+                  placeholder="Format 62812xxxxxxx"
+                  value={settingsForm.adminWhatsapp}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, adminWhatsapp: e.target.value })
+                  }
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold">Instruksi Deposit</label>
+                <textarea
+                  rows={3}
+                  value={settingsForm.depositInstruction}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      depositInstruction: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-xl border border-[#E5E5E5] p-3 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+              >
+                {submitting ? 'Menyimpan...' : 'Simpan Pengaturan Rekening'}
+              </button>
+            </form>
+          )}
+        </main>
+
+        {previewProof && (
+          <div
+            onClick={() => setPreviewProof(null)}
+            className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+          >
+            <div className="max-w-md w-full space-y-2">
+              <img
+                src={previewProof}
+                alt="Bukti transfer penuh"
+                className="w-full rounded-2xl border border-white/20"
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="w-full py-2.5 rounded-full bg-white text-[#111111] text-xs font-bold"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // ==================== AUTH SCREEN ====================
-  if (!isLoggedIn) {
+  if (authMode === 'none') {
     return (
       <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4">
         {toast && (
@@ -879,20 +2550,36 @@ export default function App() {
           </div>
         )}
         <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6">
-          <div className="flex items-center gap-3 mb-5">
-            <LokaMark squircle={true} size={44} />
-            <div>
-              <h1 className="text-xl font-extrabold tracking-tight text-[#111111] leading-none">
-                LOKA
-              </h1>
-              <p className="text-xs font-semibold text-[#737373] mt-0.5">Lowongan Kerja</p>
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-3">
+              <LokaMark squircle={true} size={44} />
+              <div>
+                <h1 className="text-xl font-extrabold tracking-tight text-[#111111] leading-none">
+                  LOKA
+                </h1>
+                <p className="text-xs font-semibold text-[#737373] mt-0.5">
+                  Lowongan Kerja
+                </p>
+              </div>
             </div>
+            <span
+              className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                isSupabaseConfigured
+                  ? 'border-[#111111]/15 bg-[#F7F7F7] text-[#111111]'
+                  : 'border-[#FF621E]/40 bg-[#FF621E]/10 text-[#FF621E]'
+              }`}
+            >
+              {isSupabaseConfigured ? 'Online DB' : 'DB Belum Konek'}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 bg-[#F7F7F7] p-1 rounded-full border border-[#E5E5E5] mb-5">
             <button
               type="button"
-              onClick={() => setAuthView('login')}
+              onClick={() => {
+                setAuthView('login')
+                setAuthNotice(null)
+              }}
               className={`py-2 text-xs font-bold rounded-full transition ${
                 authView === 'login' ? 'bg-[#111111] text-white' : 'text-[#525252]'
               }`}
@@ -901,7 +2588,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setAuthView('register')}
+              onClick={() => {
+                setAuthView('register')
+                setAuthNotice(null)
+              }}
               className={`py-2 text-xs font-bold rounded-full transition ${
                 authView === 'register' ? 'bg-[#111111] text-white' : 'text-[#525252]'
               }`}
@@ -909,6 +2599,18 @@ export default function App() {
               Daftar
             </button>
           </div>
+
+          {authNotice && (
+            <div
+              className={`mb-4 rounded-2xl p-3 text-xs font-semibold leading-relaxed border ${
+                authNotice.type === 'error'
+                  ? 'bg-[#FF621E]/10 border-[#FF621E]/40 text-[#111111]'
+                  : 'bg-[#F7F7F7] border-[#E5E5E5] text-[#111111]'
+              }`}
+            >
+              {authNotice.text}
+            </div>
+          )}
 
           {authView === 'login' && (
             <form onSubmit={handleLogin} className="space-y-3.5">
@@ -922,11 +2624,8 @@ export default function App() {
                   Masuk sebagai Pencari Kerja atau Mitra Bisnis dalam satu aplikasi.
                 </p>
               </div>
-
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-[#111111]">
-                  Email atau No. WA
-                </label>
+                <label className="block text-xs font-bold text-[#111111]">Email</label>
                 <input
                   type="email"
                   required
@@ -936,41 +2635,42 @@ export default function App() {
                   className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm focus:border-[#111111] focus:outline-none"
                 />
               </div>
-
               <PasswordInput
                 label="Password"
                 value={loginPassword}
                 onChange={setLoginPassword}
                 placeholder="Masukkan password"
               />
-
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setAuthView('forgot')}
+                  onClick={() => {
+                    setAuthView('forgot')
+                    setAuthNotice(null)
+                  }}
                   className="text-xs font-bold text-[#FF621E]"
                 >
                   Lupa password?
                 </button>
               </div>
-
               <button
                 type="submit"
-                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+                disabled={submitting}
+                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold disabled:opacity-60"
               >
-                Masuk
+                {submitting ? 'Memproses...' : 'Masuk'}
               </button>
-
               <div className="pt-3 border-t border-[#E5E5E5] space-y-2">
                 <p className="text-[11px] font-semibold text-center text-[#737373]">
-                  Akses cepat demo
+                  Akses cepat simulasi (data lokal)
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      setRole('worker')
-                      setIsLoggedIn(true)
+                      setDemoRole('worker')
+                      setDemoIsAdmin(true)
+                      setAuthMode('demo')
                       setActiveTab('home')
                     }}
                     className="py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
@@ -980,8 +2680,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setRole('company')
-                      setIsLoggedIn(true)
+                      setDemoRole('company')
+                      setDemoIsAdmin(true)
+                      setAuthMode('demo')
                       setActiveTab('home')
                     }}
                     className="py-2.5 rounded-full border border-[#E5E5E5] text-xs font-bold hover:bg-[#F7F7F7]"
@@ -998,9 +2699,9 @@ export default function App() {
               <div className="grid grid-cols-2 gap-2 mb-1">
                 <button
                   type="button"
-                  onClick={() => setRole('worker')}
+                  onClick={() => setRegRole('worker')}
                   className={`py-2.5 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 ${
-                    role === 'worker'
+                    regRole === 'worker'
                       ? 'border-[#111111] bg-[#111111] text-white'
                       : 'border-[#E5E5E5] text-[#525252]'
                   }`}
@@ -1009,9 +2710,9 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRole('company')}
+                  onClick={() => setRegRole('company')}
                   className={`py-2.5 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 ${
-                    role === 'company'
+                    regRole === 'company'
                       ? 'border-[#111111] bg-[#111111] text-white'
                       : 'border-[#E5E5E5] text-[#525252]'
                   }`}
@@ -1019,8 +2720,7 @@ export default function App() {
                   <Building2 className="w-3.5 h-3.5" /> Mitra Bisnis
                 </button>
               </div>
-
-              {role === 'worker' ? (
+              {regRole === 'worker' ? (
                 <>
                   <input
                     required
@@ -1057,7 +2757,9 @@ export default function App() {
                       type="date"
                       required
                       value={regForm.birthDate}
-                      onChange={(e) => setRegForm({ ...regForm, birthDate: e.target.value })}
+                      onChange={(e) =>
+                        setRegForm({ ...regForm, birthDate: e.target.value })
+                      }
                       className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
                     />
                   </div>
@@ -1068,7 +2770,9 @@ export default function App() {
                     required
                     placeholder="Nama usaha / brand"
                     value={regForm.companyName}
-                    onChange={(e) => setRegForm({ ...regForm, companyName: e.target.value })}
+                    onChange={(e) =>
+                      setRegForm({ ...regForm, companyName: e.target.value })
+                    }
                     className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
                   />
                   <select
@@ -1076,11 +2780,13 @@ export default function App() {
                     onChange={(e) => setRegForm({ ...regForm, category: e.target.value })}
                     className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white"
                   >
-                    {['Café', 'Restoran', 'Clothing', 'Event', 'Retail', 'Lainnya'].map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
+                    {['Café', 'Restoran', 'Clothing', 'Event', 'Retail', 'Lainnya'].map(
+                      (c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      )
+                    )}
                   </select>
                   {regForm.category === 'Lainnya' && (
                     <input
@@ -1133,7 +2839,6 @@ export default function App() {
                   />
                 </>
               )}
-
               <PasswordInput
                 label="Password"
                 value={regForm.password}
@@ -1149,28 +2854,25 @@ export default function App() {
               <input
                 placeholder="Kode referral (opsional)"
                 value={regForm.referralCode}
-                onChange={(e) => setRegForm({ ...regForm, referralCode: e.target.value })}
+                onChange={(e) =>
+                  setRegForm({ ...regForm, referralCode: e.target.value })
+                }
                 className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
               />
-
               <button
                 type="submit"
-                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+                disabled={submitting}
+                className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold disabled:opacity-60"
               >
-                Daftar sebagai {role === 'worker' ? 'Pencari Kerja' : 'Mitra Bisnis'}
+                {submitting
+                  ? 'Mendaftarkan...'
+                  : `Daftar sebagai ${regRole === 'worker' ? 'Pencari Kerja' : 'Mitra Bisnis'}`}
               </button>
             </form>
           )}
 
           {authView === 'forgot' && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                notify('Tautan reset password dikirim ke ' + forgotEmail)
-                setAuthView('login')
-              }}
-              className="space-y-3.5"
-            >
+            <form onSubmit={handleForgotPassword} className="space-y-3.5">
               <p className="text-xs text-[#525252]">
                 Masukkan email terdaftar untuk mengatur ulang password.
               </p>
@@ -1184,9 +2886,10 @@ export default function App() {
               />
               <button
                 type="submit"
-                className="w-full h-11 rounded-full bg-[#111111] text-white text-sm font-bold"
+                disabled={submitting}
+                className="w-full h-11 rounded-full bg-[#111111] text-white text-sm font-bold disabled:opacity-60"
               >
-                Kirim Tautan Reset
+                {submitting ? 'Mengirim...' : 'Kirim Tautan Reset'}
               </button>
               <button
                 type="button"
@@ -1203,10 +2906,10 @@ export default function App() {
   }
 
   // ==================== MAIN APP ====================
-  const heroShift = filteredShifts[0] || data.shifts[0]
-  const bookedJobs = data.bookings.filter((b) => b.status === 'booked')
-  const waitingJobs = data.bookings.filter((b) => b.status === 'waiting_approval')
-  const approvedJobs = data.bookings.filter((b) => b.status === 'approved')
+  const heroShift = filteredShifts[0] || null
+  const bookedJobs = myBookings.filter((b) => b.status === 'booked')
+  const waitingJobs = myBookings.filter((b) => b.status === 'waiting_approval')
+  const approvedJobs = myBookings.filter((b) => b.status === 'approved')
 
   return (
     <div className="min-h-screen bg-[#F7F7F7] pb-28">
@@ -1216,7 +2919,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Global Interactive Header */}
       <header className="sticky top-0 z-30 bg-[#F7F7F7]/95 backdrop-blur-sm border-b border-[#E5E5E5]/70">
         <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between gap-2">
           <button
@@ -1231,24 +2933,37 @@ export default function App() {
               </p>
               <p className="text-xs font-extrabold text-[#111111] flex items-center gap-0.5 mt-0.5 truncate">
                 <MapPin className="w-3 h-3 text-[#FF621E] shrink-0" />
-                <span className="truncate">{data.location}</span>
+                <span className="truncate">{currentLocation}</span>
                 <ChevronDown className="w-3 h-3 shrink-0" />
               </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setRole((r) => (r === 'worker' ? 'company' : 'worker'))
-                setActiveTab('home')
-                setActiveThreadId(null)
-              }}
-              className="px-2.5 py-1 rounded-full bg-white border border-[#E5E5E5] text-[11px] font-bold text-[#111111]"
-            >
-              {role === 'worker' ? 'Mode Mitra' : 'Mode Pekerja'}
-            </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isDemo ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoRole((r) => (r === 'worker' ? 'company' : 'worker'))
+                  setActiveTab('home')
+                  setActiveThread(null)
+                }}
+                className="px-2.5 py-1 rounded-full bg-white border border-[#E5E5E5] text-[11px] font-bold text-[#111111]"
+              >
+                {role === 'worker' ? 'Mode Mitra' : 'Mode Pekerja'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => session?.user && loadSupabaseData(session.user)}
+                className="w-8 h-8 rounded-full bg-white border border-[#E5E5E5] flex items-center justify-center"
+                aria-label="Muat ulang data"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-[#111111] ${syncing ? 'animate-spin' : ''}`}
+                />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowNotifDrawer(true)}
@@ -1265,6 +2980,19 @@ export default function App() {
       </header>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-5">
+        {isDemo && (
+          <div className="bg-[#111111] text-white text-[11px] font-semibold px-3.5 py-2 rounded-2xl flex items-center justify-between">
+            <span>Mode Simulasi (data contoh lokal)</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="text-[#FF621E] font-bold"
+            >
+              Keluar Demo
+            </button>
+          </div>
+        )}
+
         {/* ==================== WORKER: HOME ==================== */}
         {role === 'worker' && activeTab === 'home' && (
           <>
@@ -1275,7 +3003,7 @@ export default function App() {
                 <span className="text-[#FF621E]">cuan cepat.</span>
               </h1>
               <p className="text-xs text-[#737373] mt-1.5 tabular-nums">
-                {filteredShifts.length} shift terbuka di {data.location} hari ini.
+                {filteredShifts.length} shift terbuka di {currentLocation}.
               </p>
             </div>
 
@@ -1312,10 +3040,11 @@ export default function App() {
                 <h2 className="text-sm font-extrabold text-[#111111]">Minggu ini</h2>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('schedule')}
+                  onClick={() => setSelectedDay('all')}
                   className="text-[11px] font-bold text-[#737373] flex items-center gap-1"
                 >
-                  <Calendar className="w-3.5 h-3.5" /> Kalender penuh
+                  <Calendar className="w-3.5 h-3.5" />
+                  {selectedDay === 'all' ? 'Semua tanggal' : 'Reset tanggal'}
                 </button>
               </div>
               <div className="grid grid-cols-6 gap-1.5">
@@ -1325,7 +3054,9 @@ export default function App() {
                     <button
                       key={d.key}
                       type="button"
-                      onClick={() => setSelectedDay(d.key)}
+                      onClick={() =>
+                        setSelectedDay((prev) => (prev === d.key ? 'all' : d.key))
+                      }
                       className={`py-2.5 rounded-2xl flex flex-col items-center border transition tabular-nums ${
                         active
                           ? 'bg-[#111111] text-white border-[#111111]'
@@ -1347,7 +3078,7 @@ export default function App() {
                           active ? 'bg-[#FF621E] text-white' : 'text-[#737373]'
                         }`}
                       >
-                        {d.count}
+                        {dayCounts[d.key] || 0}
                       </span>
                     </button>
                   )
@@ -1355,7 +3086,7 @@ export default function App() {
               </div>
             </div>
 
-            {heroShift && (
+            {heroShift ? (
               <div
                 onClick={() => setSelectedShift(heroShift)}
                 className="cursor-pointer bg-[#FF621E] text-white rounded-3xl p-5 space-y-4 border border-[#FF621E]"
@@ -1395,7 +3126,7 @@ export default function App() {
                     </div>
                     <p className="text-[11px] font-semibold text-white/90 mt-0.5">
                       {heroShift.startTime}–{heroShift.endTime} •{' '}
-                      {formatRp(heroShift.grossPay)} malam ini
+                      {formatRp(heroShift.grossPay)}
                     </p>
                   </div>
                   <button
@@ -1410,11 +3141,20 @@ export default function App() {
                   </button>
                 </div>
               </div>
+            ) : (
+              <div className="bg-white border border-dashed border-[#E5E5E5] rounded-3xl p-6 text-center space-y-1">
+                <p className="text-sm font-extrabold text-[#111111]">
+                  Belum ada shift yang tersedia
+                </p>
+                <p className="text-xs text-[#737373]">
+                  Begitu Mitra Bisnis memasang shift, lowongan langsung muncul di sini.
+                </p>
+              </div>
             )}
 
             <div className="bg-[#111111] text-white rounded-3xl p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white/90">Pendapatan Malam Ini</h3>
+                <h3 className="text-sm font-bold text-white/90">Potensi Hari Ini</h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-[#FF621E]">
                   WD -3%
                 </span>
@@ -1422,8 +3162,10 @@ export default function App() {
               <div className="flex items-center gap-5">
                 <div className="relative w-28 h-28 rounded-full border-[8px] border-white/10 flex flex-col items-center justify-center shrink-0">
                   <div className="absolute inset-[-8px] rounded-full border-[8px] border-[#FF621E] border-b-transparent border-l-transparent -rotate-45" />
-                  <span className="text-lg font-extrabold tabular-nums">Rp 300rb</span>
-                  <span className="text-[10px] text-white/60">maks hari ini</span>
+                  <span className="text-base font-extrabold tabular-nums">
+                    {formatCompactRp(earningsSummary.maxPay)}
+                  </span>
+                  <span className="text-[10px] text-white/60">maks / shift</span>
                 </div>
                 <div className="space-y-2.5 flex-1 tabular-nums text-xs">
                   <div className="flex items-center gap-2.5">
@@ -1431,7 +3173,7 @@ export default function App() {
                       <Briefcase className="w-3.5 h-3.5 text-[#FF621E]" />
                     </div>
                     <div>
-                      <div className="font-extrabold">24</div>
+                      <div className="font-extrabold">{earningsSummary.openCount}</div>
                       <div className="text-[10px] text-white/60">Shift terbuka</div>
                     </div>
                   </div>
@@ -1440,7 +3182,7 @@ export default function App() {
                       <MapPin className="w-3.5 h-3.5 text-[#FF621E]" />
                     </div>
                     <div>
-                      <div className="font-extrabold">12</div>
+                      <div className="font-extrabold">{earningsSummary.uniquePlaces}</div>
                       <div className="text-[10px] text-white/60">Tempat merekrut</div>
                     </div>
                   </div>
@@ -1449,7 +3191,9 @@ export default function App() {
                       <Wallet className="w-3.5 h-3.5 text-[#FF621E]" />
                     </div>
                     <div>
-                      <div className="font-extrabold">Rp 52rb</div>
+                      <div className="font-extrabold">
+                        {formatCompactRp(earningsSummary.avgHourly)}
+                      </div>
                       <div className="text-[10px] text-white/60">Rata-rata / jam</div>
                     </div>
                   </div>
@@ -1486,7 +3230,7 @@ export default function App() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold">Shift di dekatmu</h2>
+                <h2 className="text-base font-extrabold">Shift tersedia</h2>
                 <span className="text-xs font-bold text-[#737373]">
                   {sortBy === 'highest' ? 'Bayaran tertinggi' : 'Terbaru'}
                 </span>
@@ -1534,12 +3278,12 @@ export default function App() {
         {role === 'worker' && activeTab === 'schedule' && (
           <div className="space-y-3">
             <h2 className="text-xl font-extrabold">Jadwal Shift Saya</h2>
-            {data.bookings.length === 0 ? (
+            {myBookings.length === 0 ? (
               <div className="bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-8 text-center text-xs text-[#737373]">
                 Belum ada shift yang diambil. Pilih shift di tab Cari untuk mulai bekerja.
               </div>
             ) : (
-              data.bookings.map((bk) => (
+              myBookings.map((bk) => (
                 <div
                   key={bk.id}
                   className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-3"
@@ -1555,35 +3299,51 @@ export default function App() {
                       {formatRp(bk.grossPay)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-2.5 border-t border-[#E5E5E5]">
+                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#E5E5E5]">
                     <span className="text-[11px] font-bold text-[#525252]">
                       {bk.status === 'booked' && 'Sedang Berjalan'}
                       {bk.status === 'waiting_approval' && 'Menunggu Persetujuan Mitra'}
                       {bk.status === 'approved' && 'Pembayaran Disetujui'}
                     </span>
-                    {bk.status === 'booked' && (
-                      <button
-                        type="button"
-                        onClick={() => handleWorkerFinishShift(bk.id)}
-                        className="px-3.5 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold"
-                      >
-                        Selesaikan Shift
-                      </button>
-                    )}
-                    {bk.status === 'approved' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReviewModal({
-                            target: 'company',
-                            fromName: data.workerProfile.name,
-                          })
-                        }
-                        className="px-3.5 py-1.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
-                      >
-                        Beri Ulasan
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {bk.companyId && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleOpenThread(bk.companyId, bk.companyName, 'Mitra Bisnis')
+                          }
+                          className="p-1.5 rounded-full border border-[#E5E5E5] text-[#111111]"
+                          aria-label="Chat Mitra"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {bk.status === 'booked' && (
+                        <button
+                          type="button"
+                          onClick={() => handleWorkerFinishShift(bk.id)}
+                          className="px-3.5 py-1.5 rounded-full bg-[#FF621E] text-white text-xs font-bold"
+                        >
+                          Selesaikan Shift
+                        </button>
+                      )}
+                      {bk.status === 'approved' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReviewModal({
+                              target: 'company',
+                              targetId: bk.companyId,
+                              bookingId: bk.id,
+                              fromName: displayName,
+                            })
+                          }
+                          className="px-3.5 py-1.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
+                        >
+                          Beri Ulasan
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))
@@ -1595,11 +3355,13 @@ export default function App() {
         {role === 'company' && activeTab === 'home' && (
           <div className="space-y-4">
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">
-                {data.companyProfile.name}
-              </h1>
+              <h1 className="text-2xl font-extrabold tracking-tight">{displayName}</h1>
               <p className="text-xs text-[#737373]">
-                {data.companyProfile.category} • {data.companyProfile.city}
+                {isReal
+                  ? `${sbState.profile?.business_category || 'Mitra Bisnis'} • ${
+                      sbState.profile?.city || currentLocation
+                    }`
+                  : `${demoData.companyProfile.category} • ${demoData.companyProfile.city}`}
               </p>
             </div>
 
@@ -1608,7 +3370,7 @@ export default function App() {
                 <div>
                   <p className="text-xs text-white/60">Saldo Aktif Mitra</p>
                   <p className="text-2xl font-extrabold tabular-nums mt-0.5">
-                    {formatRp(data.companyBalanceActive)}
+                    {formatRp(balanceActive)}
                   </p>
                 </div>
                 <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]">
@@ -1617,21 +3379,19 @@ export default function App() {
               </div>
               <p className="text-xs text-white/70 tabular-nums">
                 Saldo Proses (Shift Aktif):{' '}
-                <strong className="text-white">
-                  {formatRp(data.companyBalanceProcess)}
-                </strong>
+                <strong className="text-white">{formatRp(balanceProcess)}</strong>
               </p>
               <div className="grid grid-cols-2 gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setWalletModal({ type: 'deposit', owner: 'company' })}
+                  onClick={() => openWalletModal('deposit', 'company')}
                   className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
                 >
                   <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWalletModal({ type: 'withdraw', owner: 'company' })}
+                  onClick={() => openWalletModal('withdraw', 'company')}
                   className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
@@ -1639,11 +3399,10 @@ export default function App() {
               </div>
             </div>
 
-            {/* 4 Ringkasan Monitoring */}
             <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
               <div className="bg-white border border-[#E5E5E5] rounded-2xl p-2.5">
                 <div className="text-lg font-extrabold text-[#111111]">
-                  {data.shifts.filter((s) => s.status !== 'closed').length}
+                  {companyShifts.filter((s) => s.status !== 'closed').length}
                 </div>
                 <div className="text-[10px] text-[#737373]">Shift Aktif</div>
               </div>
@@ -1667,10 +3426,9 @@ export default function App() {
               </div>
             </div>
 
-            {/* Filter Tab Monitoring Pekerjaan */}
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {[
-                { id: 'all', label: `Semua Shift (${data.shifts.length})` },
+                { id: 'all', label: `Semua Shift (${companyShifts.length})` },
                 { id: 'booked', label: `Berjalan (${bookedJobs.length})` },
                 { id: 'waiting_approval', label: `Menunggu (${waitingJobs.length})` },
                 { id: 'approved', label: `Selesai (${approvedJobs.length})` },
@@ -1690,50 +3448,60 @@ export default function App() {
               ))}
             </div>
 
-            {/* Konten Monitoring */}
             {companyFilter === 'all' && (
               <div className="space-y-2.5">
-                {data.shifts.map((shift) => (
-                  <div
-                    key={shift.id}
-                    className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2"
-                  >
-                    <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#111111]">
-                          {shift.title}
-                        </h3>
-                        <p className="text-xs text-[#737373]">
-                          {shift.startTime}–{shift.endTime} • {formatRp(shift.grossPay)}/org
-                        </p>
+                {companyShifts.length === 0 ? (
+                  <p className="text-xs text-[#737373] bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-6 text-center">
+                    Belum ada lowongan shift. Deposit dulu lalu pasang shift di tab Pasang.
+                  </p>
+                ) : (
+                  companyShifts.map((shift) => (
+                    <div
+                      key={shift.id}
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2"
+                    >
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-[#111111]">
+                            {shift.title}
+                          </h3>
+                          <p className="text-xs text-[#737373]">
+                            {shift.startTime}–{shift.endTime} •{' '}
+                            {formatRp(shift.grossPay)}/org
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            shift.status === 'closed'
+                              ? 'bg-[#E5E5E5] text-[#525252]'
+                              : 'bg-[#FF621E]/10 text-[#FF621E]'
+                          }`}
+                        >
+                          {shift.status === 'closed' ? 'Ditutup' : 'Tayang'}
+                        </span>
                       </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          shift.status === 'closed'
-                            ? 'bg-[#E5E5E5] text-[#525252]'
-                            : 'bg-[#FF621E]/10 text-[#FF621E]'
-                        }`}
-                      >
-                        {shift.status === 'closed' ? 'Ditutup' : 'Tayang'}
-                      </span>
+                      <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] text-xs tabular-nums">
+                        <span className="text-[#525252]">
+                          Slot terisi:{' '}
+                          <strong>
+                            {shift.spotsTotal - shift.spotsRemaining}/{shift.spotsTotal}
+                          </strong>
+                        </span>
+                        {shift.status !== 'closed' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCloseShiftRefund(shift)}
+                            className="text-xs font-bold text-[#111111] underline"
+                          >
+                            {shift.spotsRemaining > 0
+                              ? 'Tutup & Refund Sisa'
+                              : 'Tutup shift'}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] text-xs tabular-nums">
-                      <span className="text-[#525252]">
-                        Slot terisi:{' '}
-                        <strong>
-                          {shift.spotsTotal - shift.spotsRemaining}/{shift.spotsTotal}
-                        </strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleShiftStatus(shift.id)}
-                        className="text-xs font-bold text-[#111111] underline"
-                      >
-                        {shift.status === 'closed' ? 'Buka lagi' : 'Tutup shift'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             )}
 
@@ -1747,7 +3515,7 @@ export default function App() {
                   bookedJobs.map((bk) => (
                     <div
                       key={bk.id}
-                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 flex justify-between items-center"
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 flex justify-between items-center gap-2"
                     >
                       <div>
                         <p className="text-sm font-extrabold">{bk.title}</p>
@@ -1755,9 +3523,23 @@ export default function App() {
                           Pekerja: <strong>{bk.workerName}</strong> • {bk.timeRange}
                         </p>
                       </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F7F7F7]">
-                        Bertugas
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {bk.workerId && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenThread(bk.workerId, bk.workerName, 'Pekerja')
+                            }
+                            className="p-2 rounded-full border border-[#E5E5E5]"
+                            aria-label="Chat Pekerja"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F7F7F7]">
+                          Bertugas
+                        </span>
+                      </div>
                     </div>
                   ))
                 )}
@@ -1805,7 +3587,7 @@ export default function App() {
                   approvedJobs.map((bk) => (
                     <div
                       key={bk.id}
-                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 flex items-center justify-between"
+                      className="bg-white border border-[#E5E5E5] rounded-2xl p-4 flex items-center justify-between gap-2"
                     >
                       <div>
                         <p className="text-sm font-extrabold">{bk.title}</p>
@@ -1818,7 +3600,9 @@ export default function App() {
                         onClick={() =>
                           setReviewModal({
                             target: 'worker',
-                            fromName: data.companyProfile.name,
+                            targetId: bk.workerId,
+                            bookingId: bk.id,
+                            fromName: displayName,
                           })
                         }
                         className="px-3 py-1.5 rounded-full border border-[#E5E5E5] text-xs font-bold"
@@ -1840,6 +3624,9 @@ export default function App() {
             className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-3"
           >
             <h2 className="text-lg font-extrabold">Pasang Lowongan Shift</h2>
+            <p className="text-[11px] text-[#737373] tabular-nums">
+              Saldo Aktif tersedia: <strong>{formatRp(balanceActive)}</strong>
+            </p>
             <input
               required
               placeholder="Nama posisi (mis. Barista Sore)"
@@ -1908,6 +3695,12 @@ export default function App() {
                 className="h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
               />
             </div>
+            <p className="text-[11px] text-[#525252] bg-[#F7F7F7] rounded-xl px-3 py-2 tabular-nums">
+              Total dana masuk Saldo Proses:{' '}
+              <strong>
+                {formatRp((Number(shiftForm.grossPay) || 0) * (Number(shiftForm.spots) || 0))}
+              </strong>
+            </p>
             <textarea
               rows={3}
               placeholder="Deskripsi pekerjaan..."
@@ -1935,87 +3728,110 @@ export default function App() {
           </form>
         )}
 
-        {/* ==================== SHARED: INTERACTIVE CHAT ==================== */}
+        {/* ==================== SHARED: CHAT ==================== */}
         {activeTab === 'messages' && !activeThread && (
           <div className="space-y-3">
             <h2 className="text-xl font-extrabold">Pesan</h2>
-            {data.threads.map((t) => {
-              const lastMsg = t.messages[t.messages.length - 1]
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => handleOpenThread(t.id)}
-                  className="w-full text-left bg-white border border-[#E5E5E5] rounded-2xl p-4 flex items-start gap-3 hover:border-[#111111] transition"
-                >
-                  <div className="w-10 h-10 rounded-full bg-[#111111] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
-                    {t.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-center">
-                      <h3 className="text-sm font-bold truncate">{t.name}</h3>
-                      <span className="text-[10px] text-[#737373]">
-                        {lastMsg ? lastMsg.time : ''}
-                      </span>
+            {threads.length === 0 ? (
+              <div className="bg-white border border-dashed border-[#E5E5E5] rounded-2xl p-8 text-center text-xs text-[#737373]">
+                Belum ada percakapan. Klik tombol Chat pada detail shift atau monitoring
+                untuk mulai mengirim pesan.
+              </div>
+            ) : (
+              threads.map((t) => {
+                const lastMsg = t.messages[t.messages.length - 1]
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleOpenThread(t.id, t.name, t.roleLabel)}
+                    className="w-full text-left bg-white border border-[#E5E5E5] rounded-2xl p-4 flex items-start gap-3 hover:border-[#111111] transition"
+                  >
+                    <div className="w-10 h-10 rounded-full bg-[#111111] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                      {getInitials(t.name)}
                     </div>
-                    <p className="text-xs text-[#525252] mt-0.5 line-clamp-1">
-                      {lastMsg ? lastMsg.text : 'Mulai percakapan...'}
-                    </p>
-                  </div>
-                  {t.unread > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-[#FF621E] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                      {t.unread}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-center">
+                        <h3 className="text-sm font-bold truncate">{t.name}</h3>
+                        <span className="text-[10px] text-[#737373]">
+                          {lastMsg ? lastMsg.time : ''}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#525252] mt-0.5 line-clamp-1">
+                        {lastMsg ? lastMsg.text : 'Mulai percakapan...'}
+                      </p>
+                    </div>
+                    {t.unread > 0 && (
+                      <span className="w-5 h-5 rounded-full bg-[#FF621E] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {t.unread}
+                      </span>
+                    )}
+                  </button>
+                )
+              })
+            )}
           </div>
         )}
 
         {activeTab === 'messages' && activeThread && (
           <div className="bg-white border border-[#E5E5E5] rounded-3xl overflow-hidden flex flex-col h-[68vh]">
-            <div className="px-4 py-3 border-b border-[#E5E5E5] flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setActiveThreadId(null)}
-                className="p-1.5 rounded-full bg-[#F7F7F7]"
-                aria-label="Kembali"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <div className="min-w-0">
-                <h3 className="text-sm font-extrabold truncate">{activeThread.name}</h3>
-                <p className="text-[10px] text-[#737373]">{activeThread.roleLabel}</p>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#F7F7F7]">
-              {activeThread.messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex ${m.sender === 'me' ? 'justify-end' : 'justify-start'}`}
+            <div className="px-4 py-3 border-b border-[#E5E5E5] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveThread(null)}
+                  className="p-1.5 rounded-full bg-[#F7F7F7]"
+                  aria-label="Kembali"
                 >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold truncate">{activeThread.name}</h3>
+                  <p className="text-[10px] text-[#737373]">{activeThread.roleLabel}</p>
+                </div>
+              </div>
+              {isReal && (
+                <button
+                  type="button"
+                  onClick={() => session?.user && loadSupabaseData(session.user)}
+                  className="p-1.5 rounded-full bg-[#F7F7F7]"
+                  aria-label="Muat ulang chat"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#F7F7F7]">
+              {activeThreadMessages.length === 0 ? (
+                <p className="text-xs text-[#737373] text-center pt-6">
+                  Belum ada pesan. Kirim pesan pertamamu di bawah.
+                </p>
+              ) : (
+                activeThreadMessages.map((m) => (
                   <div
-                    className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                      m.sender === 'me'
-                        ? 'bg-[#111111] text-white'
-                        : 'bg-white border border-[#E5E5E5] text-[#111111]'
-                    }`}
+                    key={m.id}
+                    className={`flex ${m.sender === 'me' ? 'justify-end' : 'justify-start'}`}
                   >
-                    <p>{m.text}</p>
-                    <p
-                      className={`text-[9px] mt-1 text-right ${
-                        m.sender === 'me' ? 'text-white/60' : 'text-[#737373]'
+                    <div
+                      className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                        m.sender === 'me'
+                          ? 'bg-[#111111] text-white'
+                          : 'bg-white border border-[#E5E5E5] text-[#111111]'
                       }`}
                     >
-                      {m.time}
-                    </p>
+                      <p>{m.text}</p>
+                      <p
+                        className={`text-[9px] mt-1 text-right ${
+                          m.sender === 'me' ? 'text-white/60' : 'text-[#737373]'
+                        }`}
+                      >
+                        {m.time}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
-
             <form
               onSubmit={handleSendMessage}
               className="p-3 border-t border-[#E5E5E5] bg-white flex items-center gap-2"
@@ -2044,38 +3860,48 @@ export default function App() {
             <div className="bg-white border border-[#E5E5E5] rounded-3xl p-5 space-y-4">
               <div className="flex items-start gap-3.5">
                 <div className="w-16 h-16 rounded-2xl bg-[#111111] text-white font-extrabold text-xl flex items-center justify-center shrink-0">
-                  {role === 'worker' ? 'DP' : 'KS'}
+                  {getInitials(displayName)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-extrabold truncate">
-                    {role === 'worker'
-                      ? data.workerProfile.name
-                      : data.companyProfile.name}
-                  </h2>
-                  <p className="text-xs text-[#737373]">
-                    {role === 'worker'
-                      ? `${data.workerProfile.city} • ${data.workerProfile.gender}`
-                      : `${data.companyProfile.category} • ${data.companyProfile.city}`}
+                  <h2 className="text-lg font-extrabold truncate">{displayName}</h2>
+                  <p className="text-xs text-[#737373] truncate">
+                    {isReal
+                      ? role === 'worker'
+                        ? `${sbState.profile?.city || currentLocation}${
+                            sbState.profile?.gender ? ` • ${sbState.profile.gender}` : ''
+                          }`
+                        : `${sbState.profile?.business_category || 'Mitra Bisnis'} • ${
+                            sbState.profile?.city || currentLocation
+                          }`
+                      : role === 'worker'
+                        ? `${demoData.workerProfile.city} • ${demoData.workerProfile.gender}`
+                        : `${demoData.companyProfile.category} • ${demoData.companyProfile.city}`}
                   </p>
                   <div className="flex items-center gap-1 mt-1 text-xs font-bold tabular-nums">
                     <Star className="w-3.5 h-3.5 text-[#FF621E] fill-[#FF621E]" />
                     <span>
-                      {role === 'worker'
-                        ? data.workerProfile.rating
-                        : data.companyProfile.rating}
+                      {isReal
+                        ? Number(sbState.profile?.review_count) > 0
+                          ? Number(sbState.profile?.rating).toFixed(1)
+                          : 'Baru'
+                        : role === 'worker'
+                          ? demoData.workerProfile.rating
+                          : demoData.companyProfile.rating}
                     </span>
                     <span className="text-[#737373] font-medium">
                       (
-                      {role === 'worker'
-                        ? data.workerProfile.reviewCount
-                        : data.companyProfile.reviewCount}{' '}
+                      {isReal
+                        ? Number(sbState.profile?.review_count) || 0
+                        : role === 'worker'
+                          ? demoData.workerProfile.reviewCount
+                          : demoData.companyProfile.reviewCount}{' '}
                       ulasan)
                     </span>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsLoggedIn(false)}
+                  onClick={handleLogout}
                   className="p-2 rounded-full border border-[#E5E5E5] text-[#737373]"
                   aria-label="Keluar"
                 >
@@ -2083,16 +3909,26 @@ export default function App() {
                 </button>
               </div>
 
-              <p className="text-xs text-[#525252] leading-relaxed">
-                {role === 'worker' ? data.workerProfile.bio : data.companyProfile.bio}
-              </p>
+              {isAdminUser && (
+                <button
+                  type="button"
+                  onClick={goToAdmin}
+                  className="w-full py-2.5 rounded-full bg-[#111111] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#FF621E]" /> Buka Panel Admin LOKA
+                </button>
+              )}
 
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E5E5E5] text-center tabular-nums">
                 <div>
                   <div className="text-base font-extrabold">
-                    {role === 'worker'
-                      ? data.workerProfile.completedShifts
-                      : data.companyProfile.totalShiftsPosted}
+                    {isReal
+                      ? role === 'worker'
+                        ? Number(sbState.profile?.completed_shifts) || 0
+                        : companyShifts.length
+                      : role === 'worker'
+                        ? demoData.workerProfile.completedShifts
+                        : demoData.companyProfile.totalShiftsPosted}
                   </div>
                   <div className="text-[10px] text-[#737373]">
                     {role === 'worker' ? 'Shift Selesai' : 'Shift Dibuka'}
@@ -2100,9 +3936,13 @@ export default function App() {
                 </div>
                 <div>
                   <div className="text-base font-extrabold">
-                    {role === 'worker'
-                      ? `${data.workerProfile.attendanceRate}%`
-                      : data.companyProfile.totalHired}
+                    {isReal
+                      ? role === 'worker'
+                        ? `${Number(sbState.profile?.attendance_rate) || 100}%`
+                        : myBookings.length
+                      : role === 'worker'
+                        ? `${demoData.workerProfile.attendanceRate}%`
+                        : demoData.companyProfile.totalHired}
                   </div>
                   <div className="text-[10px] text-[#737373]">
                     {role === 'worker' ? 'Kehadiran' : 'Pekerja'}
@@ -2110,7 +3950,15 @@ export default function App() {
                 </div>
                 <div>
                   <div className="text-base font-extrabold text-[#FF621E]">
-                    {role === 'worker' ? 'Rp 3,4jt' : data.companyProfile.rating}
+                    {isReal
+                      ? role === 'worker'
+                        ? formatCompactRp(sbState.profile?.total_earned)
+                        : Number(sbState.profile?.review_count) > 0
+                          ? Number(sbState.profile?.rating).toFixed(1)
+                          : '-'
+                      : role === 'worker'
+                        ? 'Rp 3,4jt'
+                        : demoData.companyProfile.rating}
                   </div>
                   <div className="text-[10px] text-[#737373]">
                     {role === 'worker' ? 'Total Cuan' : 'Rating'}
@@ -2124,11 +3972,7 @@ export default function App() {
                 <div>
                   <p className="text-xs text-white/60">Saldo Aktif</p>
                   <p className="text-2xl font-extrabold tabular-nums mt-0.5">
-                    {formatRp(
-                      role === 'worker'
-                        ? data.workerBalanceActive
-                        : data.companyBalanceActive
-                    )}
+                    {formatRp(balanceActive)}
                   </p>
                 </div>
                 <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-[#FF621E]">
@@ -2137,25 +3981,19 @@ export default function App() {
               </div>
               <p className="text-xs text-white/70 tabular-nums">
                 Saldo Proses:{' '}
-                <strong className="text-white">
-                  {formatRp(
-                    role === 'worker'
-                      ? data.workerBalanceProcess
-                      : data.companyBalanceProcess
-                  )}
-                </strong>
+                <strong className="text-white">{formatRp(balanceProcess)}</strong>
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setWalletModal({ type: 'deposit', owner: role })}
+                  onClick={() => openWalletModal('deposit', role)}
                   className="py-2 rounded-full bg-white text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1"
                 >
                   <ArrowDownLeft className="w-3.5 h-3.5" /> Deposit
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWalletModal({ type: 'withdraw', owner: role })}
+                  onClick={() => openWalletModal('withdraw', role)}
                   className="py-2 rounded-full bg-[#FF621E] text-white text-xs font-extrabold flex items-center justify-center gap-1"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
@@ -2163,32 +4001,82 @@ export default function App() {
               </div>
             </div>
 
+            {myWalletRequests.length > 0 && (
+              <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
+                <h3 className="text-sm font-extrabold">Status Pengajuan Dana</h3>
+                {myWalletRequests.slice(0, 5).map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums gap-2"
+                  >
+                    <div>
+                      <p className="font-bold text-[#111111] capitalize">
+                        {r.reqType} • {formatRp(r.grossAmount)}
+                      </p>
+                      <p className="text-[10px] text-[#737373]">
+                        {r.createdAt}
+                        {r.adminNote ? ` • ${r.adminNote}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        r.status === 'pending'
+                          ? 'bg-[#FF621E]/15 text-[#FF621E]'
+                          : r.status === 'approved'
+                            ? 'bg-[#111111] text-white'
+                            : 'bg-[#E5E5E5] text-[#525252]'
+                      }`}
+                    >
+                      {r.status === 'pending'
+                        ? 'Menunggu'
+                        : r.status === 'approved'
+                          ? 'Disetujui'
+                          : 'Ditolak'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
               <h3 className="text-sm font-extrabold flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-[#FF621E]" />
-                {role === 'worker' ? 'Keahlian & Posisi' : 'Informasi Usaha'}
+                {role === 'worker' ? 'Data Akun' : 'Informasi Usaha'}
               </h3>
               {role === 'worker' ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {data.workerProfile.skills.map((sk) => (
-                    <span
-                      key={sk}
-                      className="px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-xs font-bold"
-                    >
-                      {sk}
-                    </span>
-                  ))}
+                <div className="text-xs text-[#525252] space-y-1">
+                  <p>
+                    <strong>Email:</strong>{' '}
+                    {isReal
+                      ? sbState.profile?.email || session?.user?.email || '-'
+                      : 'demo@loka.id'}
+                  </p>
+                  <p>
+                    <strong>No. WA:</strong>{' '}
+                    {isReal
+                      ? sbState.profile?.phone_wa || '-'
+                      : demoData.workerProfile.phone}
+                  </p>
                 </div>
               ) : (
                 <div className="text-xs text-[#525252] space-y-1">
                   <p>
-                    <strong>PIC:</strong> {data.companyProfile.pic}
+                    <strong>PIC:</strong>{' '}
+                    {isReal
+                      ? sbState.profile?.pic_name || '-'
+                      : demoData.companyProfile.pic}
                   </p>
                   <p>
-                    <strong>WA:</strong> {data.companyProfile.phone}
+                    <strong>WA:</strong>{' '}
+                    {isReal
+                      ? sbState.profile?.phone_wa || '-'
+                      : demoData.companyProfile.phone}
                   </p>
                   <p>
-                    <strong>Alamat:</strong> {data.companyProfile.address}
+                    <strong>Alamat:</strong>{' '}
+                    {isReal
+                      ? sbState.profile?.address || '-'
+                      : demoData.companyProfile.address}
                   </p>
                 </div>
               )}
@@ -2196,82 +4084,88 @@ export default function App() {
 
             <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
               <h3 className="text-sm font-extrabold">Riwayat Mutasi Terbaru</h3>
-              {data.ledger
-                .filter((l) => l.owner === role)
-                .slice(0, 4)
-                .map((tx) => (
+              {myLedger.length === 0 ? (
+                <p className="text-xs text-[#737373]">Belum ada riwayat transaksi.</p>
+              ) : (
+                myLedger.slice(0, 6).map((tx) => (
                   <div
                     key={tx.id}
-                    className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums"
+                    className="flex justify-between items-center pt-2 border-t border-[#E5E5E5] text-xs tabular-nums gap-2"
                   >
                     <div>
                       <p className="font-bold text-[#111111]">{tx.note}</p>
                       <p className="text-[10px] text-[#737373]">{tx.createdAt}</p>
                     </div>
                     <span
-                      className={`font-extrabold ${
-                        tx.type === 'withdraw' || tx.type === 'lock'
+                      className={`font-extrabold shrink-0 ${
+                        tx.type === 'withdraw' ||
+                        tx.type === 'withdraw_pending' ||
+                        tx.type === 'lock'
                           ? 'text-[#111111]'
                           : 'text-[#FF621E]'
                       }`}
                     >
-                      {tx.type === 'withdraw' || tx.type === 'lock' ? '-' : '+'}
+                      {tx.type === 'withdraw' ||
+                      tx.type === 'withdraw_pending' ||
+                      tx.type === 'lock'
+                        ? '-'
+                        : '+'}
                       {formatRp(tx.net)}
                     </span>
                   </div>
-                ))}
+                ))
+              )}
             </div>
 
             <div className="bg-white border border-[#E5E5E5] rounded-2xl p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]" /> Ulasan &amp;
-                  Rating
-                </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReviewModal({
-                      target: role,
-                      fromName: role === 'worker' ? 'Mitra Bisnis' : 'Pekerja LOKA',
-                    })
-                  }
-                  className="text-xs font-bold text-[#FF621E]"
-                >
-                  + Tulis
-                </button>
-              </div>
-              {data.reviews
-                .filter((r) => r.target === role)
-                .map((rev) => (
-                  <div key={rev.id} className="pt-2 border-t border-[#E5E5E5] text-xs">
-                    <div className="flex justify-between font-bold">
-                      <span>{rev.fromName}</span>
-                      <span className="tabular-nums text-[#FF621E]">
-                        {rev.rating}.0 ★
-                      </span>
+              <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+                <Star className="w-4 h-4 text-[#FF621E] fill-[#FF621E]" /> Ulasan &amp;
+                Rating
+              </h3>
+              {allReviews.filter((r) => isReal || r.target === role).length === 0 ? (
+                <p className="text-xs text-[#737373]">Belum ada ulasan masuk.</p>
+              ) : (
+                allReviews
+                  .filter((r) => isReal || r.target === role)
+                  .map((rev) => (
+                    <div key={rev.id} className="pt-2 border-t border-[#E5E5E5] text-xs">
+                      <div className="flex justify-between font-bold">
+                        <span>{rev.fromName}</span>
+                        <span className="tabular-nums text-[#FF621E]">
+                          {rev.rating}.0 ★
+                        </span>
+                      </div>
+                      <p className="text-[#525252] mt-0.5">{rev.comment}</p>
                     </div>
-                    <p className="text-[#525252] mt-0.5">{rev.comment}</p>
-                  </div>
-                ))}
+                  ))
+              )}
             </div>
           </div>
         )}
       </main>
 
-      {/* Bottom Floating Pill Navigation (4 Tabs) */}
       <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm bg-[#111111] text-white rounded-full p-1.5 flex items-center justify-between z-40">
         {(role === 'worker'
           ? [
               { id: 'home', label: 'Cari', icon: Search },
               { id: 'schedule', label: 'Jadwal', icon: CalendarCheck2 },
-              { id: 'messages', label: 'Pesan', icon: MessageSquare, badge: unreadMsgCount },
+              {
+                id: 'messages',
+                label: 'Pesan',
+                icon: MessageSquare,
+                badge: unreadMsgCount,
+              },
               { id: 'profile', label: 'Profil', icon: User },
             ]
           : [
               { id: 'home', label: 'Dashboard', icon: Building2 },
               { id: 'post', label: 'Pasang', icon: PlusCircle },
-              { id: 'messages', label: 'Pesan', icon: MessageSquare, badge: unreadMsgCount },
+              {
+                id: 'messages',
+                label: 'Pesan',
+                icon: MessageSquare,
+                badge: unreadMsgCount,
+              },
               { id: 'profile', label: 'Profil', icon: User },
             ]
         ).map((item) => {
@@ -2283,7 +4177,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setActiveTab(item.id)
-                if (item.id !== 'messages') setActiveThreadId(null)
+                if (item.id !== 'messages') setActiveThread(null)
               }}
               className={`relative flex items-center justify-center gap-1.5 h-11 rounded-full text-xs font-bold transition ${
                 active ? 'bg-[#FF621E] text-white px-4 flex-[1.5]' : 'text-white/65 flex-1'
@@ -2299,7 +4193,7 @@ export default function App() {
         })}
       </nav>
 
-      {/* Location Modal (Manual + GPS HP) */}
+      {/* Location Modal */}
       {showLocationModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3">
@@ -2327,13 +4221,9 @@ export default function App() {
                 <button
                   key={city}
                   type="button"
-                  onClick={() => {
-                    setData((prev) => ({ ...prev, location: city }))
-                    setShowLocationModal(false)
-                    notify(`Lokasi diubah ke ${city}.`)
-                  }}
+                  onClick={() => handleSelectCity(city)}
                   className={`py-2 px-3 rounded-xl border text-xs font-bold text-left ${
-                    data.location === city
+                    currentLocation === city
                       ? 'border-[#FF621E] bg-[#FF621E]/10 text-[#FF621E]'
                       : 'border-[#E5E5E5] text-[#111111]'
                   }`}
@@ -2372,22 +4262,30 @@ export default function App() {
               </div>
             </div>
             <div className="space-y-2">
-              {data.notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className={`p-3 rounded-2xl border text-xs ${
-                    n.unread
-                      ? 'border-[#FF621E]/40 bg-[#FF621E]/5'
-                      : 'border-[#E5E5E5] bg-white'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-extrabold text-[#111111]">{n.title}</span>
-                    <span className="text-[10px] text-[#737373]">{n.time}</span>
+              {allNotifications.length === 0 ? (
+                <p className="text-xs text-[#737373] py-4 text-center">
+                  Belum ada notifikasi.
+                </p>
+              ) : (
+                allNotifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`p-3 rounded-2xl border text-xs ${
+                      n.unread
+                        ? 'border-[#FF621E]/40 bg-[#FF621E]/5'
+                        : 'border-[#E5E5E5] bg-white'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-extrabold text-[#111111]">{n.title}</span>
+                      <span className="text-[10px] text-[#737373] shrink-0">
+                        {n.time}
+                      </span>
+                    </div>
+                    <p className="text-[#525252] mt-1">{n.body}</p>
                   </div>
-                  <p className="text-[#525252] mt-1">{n.body}</p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -2417,7 +4315,6 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-
             <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
               <div className="bg-[#F7F7F7] rounded-2xl p-3">
                 <p className="text-[#737373]">Jam Kerja</p>
@@ -2432,54 +4329,66 @@ export default function App() {
                 </p>
               </div>
             </div>
-
             <div className="space-y-1.5 text-xs">
               <h4 className="font-extrabold text-[#111111]">Deskripsi Pekerjaan</h4>
               <p className="text-[#525252] leading-relaxed">
                 {selectedShift.description}
               </p>
             </div>
-
             <div className="space-y-1.5 text-xs">
               <h4 className="font-extrabold text-[#111111]">Persyaratan</h4>
               <p className="text-[#525252] leading-relaxed">
                 {selectedShift.requirements}
               </p>
             </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {selectedShift.perks.map((p) => (
-                <span
-                  key={p}
-                  className="px-2.5 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-[11px] font-bold"
-                >
-                  {p}
-                </span>
-              ))}
-            </div>
-
+            {selectedShift.perks.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedShift.perks.map((p) => (
+                  <span
+                    key={p}
+                    className="px-2.5 py-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5] text-[11px] font-bold"
+                  >
+                    {p}
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="text-[11px] text-[#737373] bg-[#F7F7F7] rounded-xl p-2.5 tabular-nums">
               Estimasi bersih jika ditarik (potongan WD -3%):{' '}
               <strong>{formatRp(selectedShift.grossPay * 0.97)}</strong>
             </p>
-
-            <button
-              type="button"
-              onClick={() => handleBookShift(selectedShift)}
-              className="w-full h-12 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
-            >
-              Ambil Shift Ini
-            </button>
+            <div className="flex gap-2">
+              {selectedShift.companyId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedShift
+                    setSelectedShift(null)
+                    handleOpenThread(target.companyId, target.companyName, 'Mitra Bisnis')
+                  }}
+                  className="h-12 px-4 rounded-full border border-[#E5E5E5] text-[#111111] text-sm font-bold flex items-center gap-1.5"
+                >
+                  <MessageSquare className="w-4 h-4" /> Chat
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleBookShift(selectedShift)}
+                className="flex-1 h-12 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+              >
+                Ambil Shift Ini
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Wallet Modal */}
+      {/* Manual Deposit / Withdraw Modal */}
       {walletModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
           <form
             onSubmit={handleWalletSubmit}
-            className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3"
+            className="w-full max-w-sm bg-white rounded-3xl p-5 space-y-3 max-h-[88vh] overflow-y-auto"
           >
             <div className="flex justify-between items-center">
               <h3 className="font-extrabold text-base capitalize">
@@ -2490,39 +4399,23 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              type="number"
-              min="10000"
-              step="1000"
-              required
-              value={walletAmount}
-              onChange={(e) => setWalletAmount(e.target.value)}
-              className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm tabular-nums"
-            />
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold">Nominal (Rp)</label>
+              <input
+                type="number"
+                min="10000"
+                step="1000"
+                required
+                value={walletAmount}
+                onChange={(e) => setWalletAmount(e.target.value)}
+                className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm tabular-nums"
+              />
+            </div>
+
             {(() => {
               const amt = Number(walletAmount) || 0
-              if (walletModal.owner === 'worker' && walletModal.type === 'withdraw') {
-                const fee = Math.round(amt * 0.03)
-                return (
-                  <div className="bg-[#F7F7F7] rounded-xl p-3 text-xs space-y-1 tabular-nums">
-                    <div className="flex justify-between">
-                      <span>Nominal tarik</span>
-                      <strong>{formatRp(amt)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Potongan (-3%)</span>
-                      <strong>-{formatRp(fee)}</strong>
-                    </div>
-                    <div className="flex justify-between pt-1 border-t border-[#E5E5E5]">
-                      <span>Bersih diterima</span>
-                      <strong className="text-[#FF621E]">
-                        {formatRp(amt - fee)}
-                      </strong>
-                    </div>
-                  </div>
-                )
-              }
-              if (walletModal.owner === 'company' && walletModal.type === 'deposit') {
+              if (walletModal.type === 'deposit' && walletModal.owner === 'company') {
                 const fee = Math.round(amt * 0.015)
                 return (
                   <div className="bg-[#F7F7F7] rounded-xl p-3 text-xs space-y-1 tabular-nums">
@@ -2535,16 +4428,15 @@ export default function App() {
                       <strong>+{formatRp(fee)}</strong>
                     </div>
                     <div className="flex justify-between pt-1 border-t border-[#E5E5E5]">
-                      <span>Total bayar</span>
-                      <strong className="text-[#FF621E]">
-                        {formatRp(amt + fee)}
-                      </strong>
+                      <span>Total transfer</span>
+                      <strong className="text-[#FF621E]">{formatRp(amt + fee)}</strong>
                     </div>
                   </div>
                 )
               }
-              if (walletModal.owner === 'company' && walletModal.type === 'withdraw') {
-                const fee = Math.round(amt * 0.015)
+              if (walletModal.type === 'withdraw') {
+                const rate = walletModal.owner === 'company' ? 0.015 : 0.03
+                const fee = Math.round(amt * rate)
                 return (
                   <div className="bg-[#F7F7F7] rounded-xl p-3 text-xs space-y-1 tabular-nums">
                     <div className="flex justify-between">
@@ -2552,25 +4444,152 @@ export default function App() {
                       <strong>{formatRp(amt)}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span>Biaya layanan (-1,5%)</span>
+                      <span>Potongan (-{walletModal.owner === 'company' ? '1,5%' : '3%'})</span>
                       <strong>-{formatRp(fee)}</strong>
                     </div>
                     <div className="flex justify-between pt-1 border-t border-[#E5E5E5]">
                       <span>Bersih diterima</span>
-                      <strong className="text-[#FF621E]">
-                        {formatRp(amt - fee)}
-                      </strong>
+                      <strong className="text-[#FF621E]">{formatRp(amt - fee)}</strong>
                     </div>
                   </div>
                 )
               }
               return null
             })()}
+
+            {walletModal.type === 'deposit' ? (
+              <>
+                <div className="border border-[#E5E5E5] rounded-2xl p-3 space-y-1.5 text-xs">
+                  <p className="font-extrabold text-[#111111]">
+                    Transfer ke Rekening LOKA
+                  </p>
+                  {platformSettings.bankAccountNumber ? (
+                    <>
+                      <div className="flex justify-between items-center gap-2">
+                        <div>
+                          <p className="font-bold text-[#111111]">
+                            {platformSettings.bankName} •{' '}
+                            <span className="tabular-nums">
+                              {platformSettings.bankAccountNumber}
+                            </span>
+                          </p>
+                          <p className="text-[#525252]">
+                            a.n. {platformSettings.bankAccountHolder}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(platformSettings.bankAccountNumber, 'No. Rekening')
+                          }
+                          className="px-2.5 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-bold flex items-center gap-1 shrink-0"
+                        >
+                          <Copy className="w-3 h-3" /> Salin
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-[#737373] leading-relaxed">
+                        {platformSettings.depositInstruction}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-[11px] text-[#FF621E] font-semibold">
+                      Rekening tujuan belum diatur admin di /#/admin-loka → Rekening.
+                    </p>
+                  )}
+                </div>
+
+                <input
+                  required
+                  placeholder="Nama pengirim di rekening"
+                  value={walletAccHolder}
+                  onChange={(e) => setWalletAccHolder(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold">
+                    Bukti Transfer {isReal ? '(wajib)' : '(opsional di demo)'}
+                  </label>
+                  <label className="cursor-pointer w-full py-2.5 rounded-xl border border-dashed border-[#111111]/40 bg-[#F7F7F7] flex items-center justify-center gap-2 text-xs font-bold text-[#111111]">
+                    <Upload className="w-4 h-4 text-[#FF621E]" />
+                    {proofLoading
+                      ? 'Mengompres foto...'
+                      : walletProof
+                        ? 'Ganti foto bukti'
+                        : 'Pilih Foto Bukti Transfer'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProofFile}
+                      className="hidden"
+                    />
+                  </label>
+                  {walletProof && (
+                    <img
+                      src={walletProof}
+                      alt="Pratinjau bukti transfer"
+                      className="w-full h-36 object-cover rounded-xl border border-[#E5E5E5]"
+                    />
+                  )}
+                </div>
+
+                <input
+                  placeholder="Catatan tambahan (opsional)"
+                  value={walletNote}
+                  onChange={(e) => setWalletNote(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+              </>
+            ) : (
+              <>
+                <select
+                  value={walletBank}
+                  onChange={(e) => setWalletBank(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm bg-white"
+                >
+                  {PAYOUT_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  placeholder="Nomor rekening / nomor e-wallet"
+                  value={walletAccNumber}
+                  onChange={(e) => setWalletAccNumber(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm tabular-nums"
+                />
+                <input
+                  required
+                  placeholder="Nama pemilik rekening"
+                  value={walletAccHolder}
+                  onChange={(e) => setWalletAccHolder(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+                <input
+                  placeholder="Catatan (opsional)"
+                  value={walletNote}
+                  onChange={(e) => setWalletNote(e.target.value)}
+                  className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm"
+                />
+                <p className="text-[11px] text-[#737373] leading-relaxed">
+                  Saldo akan langsung ditahan saat pengajuan dikirim dan otomatis kembali
+                  jika admin menolak.
+                </p>
+              </>
+            )}
+
             <button
               type="submit"
-              className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+              disabled={submitting || proofLoading}
+              className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold disabled:opacity-60"
             >
-              Konfirmasi
+              {submitting
+                ? 'Mengirim...'
+                : walletModal.type === 'deposit'
+                  ? 'Kirim Pengajuan Deposit'
+                  : 'Ajukan Withdraw'}
             </button>
           </form>
         </div>

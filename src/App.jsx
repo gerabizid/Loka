@@ -751,8 +751,9 @@ export default function App() {
                 </>
               )}
 
-              <PasswordInput label="Password" onChange="{(v)" value="{regForm.password}"> setRegForm({ ...regForm, password: v })} placeholder="Minimal 6 karakter" />
-              <PasswordInput label="Konfirmasi Password" onChange="{(v)" value="{regForm.confirmPassword}"> setRegForm({ ...regForm, confirmPassword: v })} placeholder="Ulangi password" />
+              <PasswordInput label="Password" value={regForm.password} onChange={(v) => setRegForm({ ...regForm, password: v })} placeholder="Minimal 6 karakter" />
+<PasswordInput label="Konfirmasi Password" value={regForm.confirmPassword} onChange={(v) => setRegForm({ ...regForm, confirmPassword: v })} placeholder="Ulangi password" />
+
               <input placeholder="Kode referral (opsional)" value={regForm.referralCode} onChange={(e) => setRegForm({ ...regForm, referralCode: e.target.value })} className="w-full h-10 rounded-xl border border-[#E5E5E5] px-3 text-sm" />
 
               <button type="submit" className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold">

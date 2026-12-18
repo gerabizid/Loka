@@ -1,69 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowUpRight,
-  Bell,
-  Briefcase,
   Building2,
-  Calendar,
   CalendarCheck2,
-  Check,
   CheckCircle2,
-  ChevronDown,
-  Clock,
-  Copy,
-  Crosshair,
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
-  Image as ImageIcon,
   Link2,
   LogOut,
-  MapPin,
-  MessageSquare,
-  PlusCircle,
-  RefreshCw,
   Search,
-  Send,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Star,
-  Upload,
   User,
-  Users,
-  Wallet,
   X,
-  XCircle,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 const DEMO_STORAGE_KEY = 'loka_demo_v8'
 const BANK_SUGGESTIONS = ['BCA', 'Mandiri', 'BRI', 'BNI', 'BSI', 'CIMB Niaga', 'Seabank', 'Bank Jago']
 const EWALLET_SUGGESTIONS = ['DANA', 'GoPay', 'OVO', 'ShopeePay', 'LinkAja']
-const CITIES = [
-  'Jakarta Selatan',
-  'Jakarta Pusat',
-  'Jakarta Barat',
-  'Jakarta Timur',
-  'Jakarta Utara',
-  'Tangerang Selatan',
-  'Bekasi',
-  'Depok',
-  'Bandung',
-  'Surabaya',
-]
-
-const WEEK_DAYS = [
-  { key: '2026-12-18', label: 'Jum', num: '18' },
-  { key: '2026-12-19', label: 'Sab', num: '19' },
-  { key: '2026-12-20', label: 'Min', num: '20' },
-  { key: '2026-12-21', label: 'Sen', num: '21' },
-  { key: '2026-12-22', label: 'Sel', num: '22' },
-  { key: '2026-12-23', label: 'Rab', num: '23' },
-]
 
 const isValidGoogleDriveUrl = (url) => {
   const clean = String(url || '').trim()
@@ -124,12 +77,6 @@ const LokaMark = ({ squircle = false, size = 32 }) => {
   )
 }
 
-const VerifiedBadge = () => (
-  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FF621E]/15 text-[#FF621E] text-[10px] font-extrabold">
-    <CheckCircle2 className="w-3 h-3" /> Verified
-  </span>
-)
-
 const checkIsAdminRoute = () => {
   if (typeof window === 'undefined') return false
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase()
@@ -143,25 +90,6 @@ const checkIsAdminRoute = () => {
 
 const formatRp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID')
 
-const formatCompactRp = (n) => {
-  const val = Number(n) || 0
-  if (val >= 1000000) return 'Rp ' + (val / 1000000).toFixed(1).replace('.', ',') + 'jt'
-  if (val >= 1000) return 'Rp ' + Math.round(val / 1000) + 'rb'
-  return formatRp(val)
-}
-
-const getInitials = (name) => {
-  const parts = String(name || 'LK').trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return 'LK'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
-}
-
-const getNowTime = () => {
-  const now = new Date()
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-}
-
 const formatTimeLabel = (val) => {
   if (!val) return ''
   const d = new Date(val)
@@ -172,40 +100,6 @@ const formatTimeLabel = (val) => {
   }
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 }
-
-const compressProofImage = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'))
-    reader.onload = () => {
-      const img = new window.Image()
-      img.onerror = () => reject(new Error('Format gambar tidak valid.'))
-      img.onload = () => {
-        const render = (maxW, q) => {
-          const scale = img.width > maxW ? maxW / img.width : 1
-          const w = Math.max(1, Math.round(img.width * scale))
-          const h = Math.max(1, Math.round(img.height * scale))
-          const canvas = document.createElement('canvas')
-          canvas.width = w
-          canvas.height = h
-          const ctx = canvas.getContext('2d')
-          ctx.fillStyle = '#FFFFFF'
-          ctx.fillRect(0, 0, w, h)
-          ctx.drawImage(img, 0, 0, w, h)
-          return canvas.toDataURL('image/jpeg', q)
-        }
-        let out = render(720, 0.6)
-        if (out.length > 380000) out = render(540, 0.42)
-        if (out.length > 440000) {
-          reject(new Error('Ukuran gambar terlalu besar setelah dikompres.'))
-          return
-        }
-        resolve(out)
-      }
-      img.src = reader.result
-    }
-    reader.readAsDataURL(file)
-  })
 
 const normalizeShiftRow = (s) => ({
   id: s.id,
@@ -321,40 +215,23 @@ const DEMO_INITIAL_DATA = {
     name: 'Dimas Pratama',
     city: 'Jakarta Selatan',
     phone: '0812-8890-1122',
-    gender: 'Laki-laki',
-    birthDate: '2001-05-14',
-    bio: 'Pekerja berpengalaman di F&B, kasir, dan event. Disiplin waktu dan cepat beradaptasi dengan tim baru.',
+    bio: 'Pekerja berpengalaman di F&B, kasir, dan event.',
     socials: { instagram: '@dimas.loka', tiktok: '@dimas.kerja', linkedin: '' },
     payoutType: 'bank',
     bankName: 'BCA',
     bankAccountNumber: '5510998877',
     bankAccountHolder: 'Dimas Pratama',
-    isVerified: false,
-    completedShifts: 18,
-    completedToday: 2,
-    attendanceRate: 98,
-    totalEarned: 3420000,
-    rating: 4.9,
-    reviewCount: 16,
   },
   companyProfile: {
     name: 'Kopi Senja Kemang',
     category: 'Café',
     city: 'Jakarta Selatan',
-    address: 'Jl. Kemang Raya No. 45, Bangka',
-    pic: 'Raka Wijaya',
-    phone: '0811-7766-5544',
-    bio: 'Kedai kopi & eatery dengan jam ramai sore hingga malam. Suasana kerja suportif dan pembayaran cepat disetujui.',
+    bio: 'Kedai kopi & eatery dengan jam ramai sore hingga malam.',
     socials: { instagram: '@kopisenjakemang', tiktok: '', linkedin: '' },
     payoutType: 'bank',
     bankName: 'Mandiri',
     bankAccountNumber: '1240088221100',
     bankAccountHolder: 'Kopi Senja Kemang',
-    isVerified: false,
-    totalShiftsPosted: 42,
-    totalHired: 86,
-    rating: 4.8,
-    reviewCount: 31,
   },
   workerBalanceActive: 350000,
   workerBalanceProcess: 0,
@@ -379,35 +256,9 @@ const DEMO_INITIAL_DATA = {
       spotsRemaining: 2,
       status: 'open',
       hasApplicants: false,
-      description:
-        'Membantu penyajian meja tamu, membersihkan area makan, dan koordinasi pesanan dengan tim dapur pada jam makan malam.',
-      requirements:
-        'Kemeja hitam polos, celana bahan gelap, sepatu tertutup, datang 15 menit lebih awal untuk briefing.',
-      perks: ['Makan malam kru 1x', 'Air mineral bebas', 'Parkir gratis'],
-    },
-    {
-      id: 'sh-2',
-      companyId: 'demo-co-2',
-      title: 'Barista & Kasir Sore',
-      companyName: 'Kopi Senja Kemang',
-      category: 'Café',
-      city: 'Jakarta Selatan',
-      area: 'Kemang • 2,4 km',
-      date: '2026-12-18',
-      startsIn: 'Mulai dalam 4j',
-      startTime: '16:00',
-      endTime: '21:00',
-      hourlyPay: 55000,
-      grossPay: 275000,
-      spotsTotal: 3,
-      spotsRemaining: 2,
-      status: 'open',
-      hasApplicants: true,
-      description:
-        'Mengoperasikan mesin espresso dasar, menerima pesanan di kasir POS, dan menjaga kebersihan bar area depan.',
-      requirements:
-        'Pengalaman minimal 3 bulan di F&B / kasir, ramah, dan terbiasa memakai sistem POS.',
-      perks: ['Minuman kopi 1 cup', 'Ruang istirahat AC'],
+      description: 'Membantu penyajian meja tamu dan koordinasi pesanan.',
+      requirements: 'Kemeja hitam polos, sepatu tertutup.',
+      perks: ['Makan malam kru 1x', 'Air mineral bebas'],
     },
   ],
   bookings: [
@@ -433,39 +284,9 @@ const DEMO_INITIAL_DATA = {
   ],
   verificationRequests: [],
   walletRequests: [],
-  notifications: [
-    {
-      id: 'nt-1',
-      title: 'Pekerjaan baru di dekatmu',
-      body: 'Prasmanan & Waiter Malam (Rp 60rb/jam) baru saja dibuka di SCBD.',
-      time: '10 mnt lalu',
-      unread: true,
-    },
-  ],
-  threads: [],
-  ledger: [
-    {
-      id: 'tx-1',
-      userId: 'demo-wk-me',
-      owner: 'worker',
-      type: 'release',
-      gross: 250000,
-      fee: 0,
-      net: 250000,
-      note: 'Pembayaran disetujui: Barista Pagi',
-      createdAt: '16 Des 2026',
-    },
-  ],
-  reviews: [
-    {
-      id: 'rev-1',
-      target: 'worker',
-      fromName: 'Kopi Senja Kemang',
-      rating: 5,
-      comment: 'Datang tepat waktu, kerja rapi, ramah ke pelanggan, dan cepat tanggap.',
-      date: '14 Des 2026',
-    },
-  ],
+  notifications: [],
+  ledger: [],
+  reviews: [],
 }
 
 const EMPTY_SB_STATE = {
@@ -487,7 +308,7 @@ const EMPTY_SB_STATE = {
 function PasswordInput({ label, value, onChange, placeholder, required = true }) {
   const [show, setShow] = useState(false)
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label className="block text-xs font-bold text-[#111111]">{label}</label>
       <div className="relative">
         <input
@@ -496,7 +317,7 @@ function PasswordInput({ label, value, onChange, placeholder, required = true })
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           required={required}
-          className="w-full h-11 rounded-xl border border-[#E5E5E5] bg-white px-3.5 pr-11 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+          className="w-full h-11 rounded-xl border border-[#E5E5E5] bg-white px-3.5 pr-11 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#111111] focus:outline-none"
         />
         <button
           type="button"
@@ -526,9 +347,9 @@ export default function App() {
   const [authMode, setAuthMode] = useState('none') // none | demo | supabase
   const [session, setSession] = useState(null)
   const [sbState, setSbState] = useState(EMPTY_SB_STATE)
-  const [syncing, setSyncing] = useState(false)
 
-  const [authView, setAuthView] = useState('login')
+  // Auth UI state (restored to match original LOKA UI)
+  const [authView, setAuthView] = useState('login') // login | register | forgot
   const [rememberMe, setRememberMe] = useState(true)
   const [authNotice, setAuthNotice] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -537,29 +358,14 @@ export default function App() {
   const [regRole, setRegRole] = useState('worker')
   const [activeTab, setActiveTab] = useState('home')
   const [toast, setToast] = useState('')
+  const [adminTab, setAdminTab] = useState('proofs')
 
-  // Admin UI state
-  const [adminTab, setAdminTab] = useState('overview') // overview | proofs | deposit | withdraw | settings
-  const [adminNotes, setAdminNotes] = useState({})
-  const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS)
-
-  // App UI state
-  const [search, setSearch] = useState('')
-  const [selectedDay, setSelectedDay] = useState('all')
-  const [selectedCategory, setSelectedCategory] = useState('Semua')
-  const [sortBy, setSortBy] = useState('highest')
-  const [companyFilter, setCompanyFilter] = useState('all')
-
-  const [selectedShift, setSelectedShift] = useState(null)
-  const [showLocationModal, setShowLocationModal] = useState(false)
-  const [showNotifDrawer, setShowNotifDrawer] = useState(false)
-
-  // Finish shift with Google Drive proof modal
+  // Proof modal
   const [proofModalBooking, setProofModalBooking] = useState(null)
   const [proofUrlDraft, setProofUrlDraft] = useState('')
   const [proofNoteDraft, setProofNoteDraft] = useState('')
 
-  // Profile & flexible Bank / E-Wallet state
+  // Profile edit
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [profileForm, setProfileForm] = useState({
     bio: '',
@@ -572,65 +378,33 @@ export default function App() {
     bankAccountHolder: '',
   })
 
-  // Wallet modal state
+  // Wallet modal
   const [walletModal, setWalletModal] = useState(null)
   const [walletAmount, setWalletAmount] = useState('10000')
-  const [walletPayoutType, setWalletPayoutType] = useState('bank')
   const [walletBank, setWalletBank] = useState('BCA')
   const [walletAccNumber, setWalletAccNumber] = useState('')
   const [walletAccHolder, setWalletAccHolder] = useState('')
   const [walletNote, setWalletNote] = useState('')
   const [walletProof, setWalletProof] = useState('')
-  const [proofLoading, setProofLoading] = useState(false)
 
-  const [activeThread, setActiveThread] = useState(null)
-  const [chatDraft, setChatDraft] = useState('')
-
+  // Auth form fields
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+  const [forgotEmail, setForgotEmail] = useState('')
   const [regForm, setRegForm] = useState({
     fullName: '',
     email: '',
     phone: '',
-    gender: 'laki-laki',
-    birthDate: '',
     companyName: '',
-    category: 'Café',
-    address: '',
     city: 'Jakarta Selatan',
-    picName: '',
     password: '',
     confirmPassword: '',
-  })
-
-  const [shiftForm, setShiftForm] = useState({
-    title: '',
-    category: 'Café',
-    date: new Date().toISOString().slice(0, 10),
-    startTime: '16:00',
-    endTime: '21:00',
-    grossPay: '250000',
-    spots: '2',
-    description: '',
-    requirements: '',
   })
 
   const notify = useCallback((msg) => {
     setToast(msg)
     setTimeout(() => setToast(''), 3200)
   }, [])
-
-  const copyText = useCallback(
-    async (text, label = 'Disalin') => {
-      try {
-        await navigator.clipboard.writeText(String(text || ''))
-        notify(`${label}: ${text}`)
-      } catch {
-        notify('Gagal menyalin otomatis. Salin manual.')
-      }
-    },
-    [notify]
-  )
 
   useEffect(() => {
     const onRoute = () => setIsAdminRoute(checkIsAdminRoute())
@@ -646,16 +420,15 @@ export default function App() {
     try {
       localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoData))
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
   }, [demoData])
 
   const loadSupabaseData = useCallback(
     async (user) => {
       if (!isSupabaseConfigured || !user) return false
-      setSyncing(true)
       try {
-        let { data: prof, error: profErr } = await supabase
+        const { data: prof, error: profErr } = await supabase
           .from('profiles')
           .select('*')
           .eq('id', user.id)
@@ -664,33 +437,6 @@ export default function App() {
         if (profErr) {
           notify('Gagal baca profil: ' + profErr.message)
           return false
-        }
-
-        const queries = [
-          supabase.from('shifts').select('*').order('created_at', { ascending: false }),
-          supabase.from('shift_bookings').select('*').order('created_at', { ascending: false }),
-          supabase.from('wallet_ledger').select('*').order('created_at', { ascending: false }),
-          supabase.from('reviews').select('*').order('created_at', { ascending: false }),
-          supabase
-            .from('notifications')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('messages')
-            .select('*')
-            .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
-            .order('created_at', { ascending: true }),
-          supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle(),
-          supabase.from('wallet_requests').select('*').order('created_at', { ascending: false }),
-          supabase.from('job_categories').select('*').order('sort_order', { ascending: true }),
-          supabase.from('verification_requests').select('*').order('created_at', { ascending: false }),
-        ]
-
-        if (prof?.is_admin) {
-          queries.push(
-            supabase.from('profiles').select('*').order('created_at', { ascending: false })
-          )
         }
 
         const [
@@ -704,31 +450,35 @@ export default function App() {
           wrRes,
           catsRes,
           verRes,
-          allProfRes,
-        ] = await Promise.all(queries)
+        ] = await Promise.all([
+          supabase.from('shifts').select('*').order('created_at', { ascending: false }),
+          supabase.from('shift_bookings').select('*').order('created_at', { ascending: false }),
+          supabase.from('wallet_ledger').select('*').order('created_at', { ascending: false }),
+          supabase.from('reviews').select('*').order('created_at', { ascending: false }),
+          supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('messages').select('*').or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order('created_at', { ascending: true }),
+          supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle(),
+          supabase.from('wallet_requests').select('*').order('created_at', { ascending: false }),
+          supabase.from('job_categories').select('*').order('sort_order', { ascending: true }),
+          supabase.from('verification_requests').select('*').order('created_at', { ascending: false }),
+        ])
 
         const sRow = settingsRes?.data
-        const loadedSettings = sRow
-          ? {
-              bankName: sRow.bank_name || '',
-              bankAccountNumber: sRow.bank_account_number || '',
-              bankAccountHolder: sRow.bank_account_holder || '',
-              adminWhatsapp: sRow.admin_whatsapp || '',
-              depositInstruction:
-                sRow.deposit_instruction || DEFAULT_SETTINGS.depositInstruction,
-            }
-          : DEFAULT_SETTINGS
-
-        const loadedCats =
-          catsRes?.data && catsRes.data.length > 0
-            ? catsRes.data.filter((c) => c.is_active !== false).map((c) => c.name)
-            : ['Restoran', 'Café', 'Clothing', 'Event', 'Retail']
-
-        setSettingsForm(loadedSettings)
         setSbState({
           profile: prof,
-          settings: loadedSettings,
-          categories: loadedCats,
+          settings: sRow
+            ? {
+                bankName: sRow.bank_name || '',
+                bankAccountNumber: sRow.bank_account_number || '',
+                bankAccountHolder: sRow.bank_account_holder || '',
+                adminWhatsapp: sRow.admin_whatsapp || '',
+                depositInstruction: sRow.deposit_instruction || DEFAULT_SETTINGS.depositInstruction,
+              }
+            : DEFAULT_SETTINGS,
+          categories:
+            catsRes?.data && catsRes.data.length > 0
+              ? catsRes.data.filter((c) => c.is_active !== false).map((c) => c.name)
+              : ['Restoran', 'Café', 'Clothing', 'Event', 'Retail'],
           shifts: (shiftsRes?.data || []).map(normalizeShiftRow),
           bookings: (bookingsRes?.data || []).map(normalizeBookingRow),
           ledger: (ledgerRes?.data || []).map(normalizeLedgerRow),
@@ -737,12 +487,13 @@ export default function App() {
           messages: msgsRes?.data || [],
           walletRequests: (wrRes?.data || []).map(normalizeWalletReqRow),
           verificationRequests: verRes?.data || [],
-          allProfiles: allProfRes?.data || [],
+          allProfiles: [],
           location: prof?.city || 'Jakarta Selatan',
         })
         return true
-      } finally {
-        setSyncing(false)
+      } catch (err) {
+        notify('Gagal memuat data: ' + (err?.message || 'Error'))
+        return false
       }
     },
     [notify]
@@ -774,10 +525,7 @@ export default function App() {
   const role = isReal ? sbState.profile?.role || 'worker' : demoRole
   const currentLocation = isReal ? sbState.location : demoData.location
   const platformSettings = isReal ? sbState.settings : demoData.settings || DEFAULT_SETTINGS
-
-  const allShifts = isReal ? sbState.shifts : demoData.shifts
   const allBookings = isReal ? sbState.bookings : demoData.bookings
-  const allLedger = isReal ? sbState.ledger : demoData.ledger
   const allWalletRequests = isReal ? sbState.walletRequests : demoData.walletRequests || []
 
   const myBookings = useMemo(() => {
@@ -803,30 +551,14 @@ export default function App() {
         bankAccountHolder: sbState.profile?.bank_account_holder || '',
       }
     : role === 'worker'
-      ? {
-          payoutType: demoData.workerProfile.payoutType || 'bank',
-          bankName: demoData.workerProfile.bankName || '',
-          bankAccountNumber: demoData.workerProfile.bankAccountNumber || '',
-          bankAccountHolder: demoData.workerProfile.bankAccountHolder || '',
-        }
-      : {
-          payoutType: demoData.companyProfile.payoutType || 'bank',
-          bankName: demoData.companyProfile.bankName || '',
-          bankAccountNumber: demoData.companyProfile.bankAccountNumber || '',
-          bankAccountHolder: demoData.companyProfile.bankAccountHolder || '',
-        }
+      ? demoData.workerProfile
+      : demoData.companyProfile
 
   const balanceActive = isReal
     ? Number(sbState.profile?.balance_active) || 0
     : role === 'worker'
       ? demoData.workerBalanceActive
       : demoData.companyBalanceActive
-
-  const balanceProcess = isReal
-    ? Number(sbState.profile?.balance_process) || 0
-    : role === 'worker'
-      ? demoData.workerBalanceProcess
-      : demoData.companyBalanceProcess
 
   const myWalletRequests = useMemo(() => {
     if (isReal) return allWalletRequests.filter((r) => r.userId === myUserId)
@@ -838,30 +570,12 @@ export default function App() {
     [myWalletRequests]
   )
 
-  const openShifts = useMemo(() => allShifts.filter((s) => s.status !== 'closed'), [allShifts])
-  const filteredShifts = useMemo(() => {
-    const list = openShifts.filter((s) => {
-      const matchDay = selectedDay === 'all' || s.date === selectedDay
-      const matchCat = selectedCategory === 'Semua' || s.category === selectedCategory
-      const q = search.trim().toLowerCase()
-      return (
-        matchDay &&
-        matchCat &&
-        (!q ||
-          s.title.toLowerCase().includes(q) ||
-          s.companyName.toLowerCase().includes(q) ||
-          s.city.toLowerCase().includes(q))
-      )
-    })
-    return sortBy === 'highest' ? [...list].sort((a, b) => b.grossPay - a.grossPay) : list
-  }, [openShifts, selectedDay, selectedCategory, search, sortBy])
-
   const bookingsWithProof = useMemo(
     () => allBookings.filter((b) => Boolean(b.proofUrl)),
     [allBookings]
   )
 
-  // ==================== HANDLERS ====================
+  // ==================== AUTH HANDLERS ====================
   const handleLogin = async (e) => {
     e.preventDefault()
     setAuthNotice(null)
@@ -893,6 +607,73 @@ export default function App() {
     }
   }
 
+  const handleRegister = async (e) => {
+    e.preventDefault()
+    setAuthNotice(null)
+    if (!isSupabaseConfigured) {
+      setAuthNotice({ type: 'error', text: 'Supabase belum terhubung.' })
+      return
+    }
+    if (regForm.password.length < 6) {
+      setAuthNotice({ type: 'error', text: 'Password minimal 6 karakter.' })
+      return
+    }
+    if (regForm.password !== regForm.confirmPassword) {
+      setAuthNotice({ type: 'error', text: 'Konfirmasi password tidak cocok.' })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { error } = await supabase.auth.signUp({
+        email: regForm.email.trim(),
+        password: regForm.password,
+        options: {
+          data: {
+            role: regRole,
+            full_name: regRole === 'worker' ? regForm.fullName.trim() : regForm.companyName.trim(),
+            company_name: regRole === 'company' ? regForm.companyName.trim() : null,
+            phone: regForm.phone.trim(),
+            city: regForm.city,
+          },
+        },
+      })
+      if (error) {
+        setAuthNotice({ type: 'error', text: error.message })
+        return
+      }
+      setAuthNotice({
+        type: 'success',
+        text: 'Pendaftaran berhasil! Cek email kamu untuk konfirmasi lalu silakan masuk.',
+      })
+      setAuthView('login')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault()
+    setAuthNotice(null)
+    if (!isSupabaseConfigured) {
+      setAuthNotice({ type: 'error', text: 'Supabase belum terhubung.' })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim())
+      if (error) {
+        setAuthNotice({ type: 'error', text: error.message })
+        return
+      }
+      setAuthNotice({
+        type: 'success',
+        text: 'Link reset password telah dikirim ke email kamu.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleLogout = async () => {
     if (isReal && isSupabaseConfigured) await supabase.auth.signOut()
     setSession(null)
@@ -905,9 +686,9 @@ export default function App() {
   const startEditProfile = () => {
     setProfileForm({
       bio: (isReal ? sbState.profile?.bio : role === 'worker' ? demoData.workerProfile.bio : demoData.companyProfile.bio) || '',
-      instagram: (isReal ? sbState.profile?.social_links?.instagram : role === 'worker' ? demoData.workerProfile.socials?.instagram : demoData.companyProfile.socials?.instagram) || '',
-      tiktok: (isReal ? sbState.profile?.social_links?.tiktok : role === 'worker' ? demoData.workerProfile.socials?.tiktok : demoData.companyProfile.socials?.tiktok) || '',
-      linkedin: (isReal ? sbState.profile?.social_links?.linkedin : role === 'worker' ? demoData.workerProfile.socials?.linkedin : demoData.companyProfile.socials?.linkedin) || '',
+      instagram: (isReal ? sbState.profile?.social_links?.instagram : currentBankInfo.socials?.instagram) || '',
+      tiktok: (isReal ? sbState.profile?.social_links?.tiktok : currentBankInfo.socials?.tiktok) || '',
+      linkedin: (isReal ? sbState.profile?.social_links?.linkedin : currentBankInfo.socials?.linkedin) || '',
       payoutType: currentBankInfo.payoutType || 'bank',
       bankName: currentBankInfo.bankName || '',
       bankAccountNumber: currentBankInfo.bankAccountNumber || '',
@@ -956,11 +737,6 @@ export default function App() {
       [role === 'worker' ? 'workerProfile' : 'companyProfile']: {
         ...prev[role === 'worker' ? 'workerProfile' : 'companyProfile'],
         bio: profileForm.bio.trim().slice(0, 200),
-        socials: {
-          instagram: profileForm.instagram.trim(),
-          tiktok: profileForm.tiktok.trim(),
-          linkedin: profileForm.linkedin.trim(),
-        },
         ...(!hasPendingWithdraw
           ? {
               payoutType: profileForm.payoutType,
@@ -972,7 +748,7 @@ export default function App() {
       },
     }))
     setIsEditingProfile(false)
-    notify('Profil & metode pencairan diperbarui (Demo).')
+    notify('Profil & metode pencairan diperbarui.')
   }
 
   const openFinishProofModal = (booking) => {
@@ -1023,7 +799,7 @@ export default function App() {
       ),
     }))
     setProofModalBooking(null)
-    notify('Kerja selesai & link Google Drive dikirim (Demo).')
+    notify('Kerja selesai & link Google Drive dikirim.')
   }
 
   const handleUpdateProofStatus = async (bookingId, nextStatus) => {
@@ -1043,7 +819,7 @@ export default function App() {
         b.id === bookingId ? { ...b, proofStatus: nextStatus } : b
       ),
     }))
-    notify(nextStatus === 'link_ok' ? 'Status bukti: Link OK (Demo).' : 'Ditandai: Perlu akses ulang (Demo).')
+    notify(nextStatus === 'link_ok' ? 'Status bukti: Link OK.' : 'Ditandai: Perlu akses ulang.')
   }
 
   const handleCompanyApprovePayment = async (booking) => {
@@ -1072,13 +848,12 @@ export default function App() {
           : b
       ),
     }))
-    notify('Pembayaran disetujui & bukti diarsipkan 14 hari (Demo).')
+    notify('Pembayaran disetujui & bukti diarsipkan 14 hari.')
   }
 
   const openWalletModal = (type, owner) => {
     setWalletModal({ type, owner })
     setWalletAmount(type === 'withdraw' ? '10000' : '500')
-    setWalletPayoutType(currentBankInfo.payoutType || 'bank')
     setWalletBank(currentBankInfo.bankName || '')
     setWalletAccNumber(currentBankInfo.bankAccountNumber || '')
     setWalletAccHolder(currentBankInfo.bankAccountHolder || displayName)
@@ -1119,7 +894,7 @@ export default function App() {
       return
     }
     setWalletModal(null)
-    notify('Pengajuan dana dikirim (Demo).')
+    notify('Pengajuan dana dikirim.')
   }
 
   if (authLoading) {
@@ -1247,65 +1022,265 @@ export default function App() {
     )
   }
 
-  // ==================== AUTH SCREEN ====================
+  // ==================== AUTH SCREEN (ORIGINAL LOKA UI) ====================
   if (authMode === 'none') {
     return (
       <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6 space-y-4">
+        <div className="w-full max-w-md bg-white border border-[#E5E5E5] rounded-3xl p-6 sm:p-7 space-y-5">
+          {/* Header Logo */}
           <div className="flex items-center gap-3">
-            <LokaMark squircle={true} size={44} />
+            <LokaMark squircle={true} size={46} />
             <div>
-              <h1 className="text-xl font-extrabold leading-none">LOKA</h1>
-              <p className="text-xs font-semibold text-[#737373] mt-0.5">Lowongan Kerja</p>
+              <h1 className="text-xl font-extrabold leading-none text-[#111111]">LOKA</h1>
+              <p className="text-xs font-semibold text-[#737373] mt-1">Lowongan Kerja</p>
             </div>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-3">
-            <input
-              type="email"
-              required
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="nama@email.com"
-              className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
-            />
-            <PasswordInput
-              label="Password"
-              value={loginPassword}
-              onChange={setLoginPassword}
-              placeholder="Masukkan password"
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-11 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
-            >
-              {submitting ? 'Memproses...' : 'Masuk'}
-            </button>
-          </form>
-
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#E5E5E5]">
+          {/* Segmented Tab Masuk / Daftar */}
+          <div className="grid grid-cols-2 p-1 rounded-full bg-[#F7F7F7] border border-[#E5E5E5]">
             <button
               type="button"
               onClick={() => {
-                setDemoRole('worker')
-                setAuthMode('demo')
+                setAuthView('login')
+                setAuthNotice(null)
               }}
-              className="py-2 rounded-full border border-[#E5E5E5] text-xs font-bold"
+              className={`h-10 rounded-full text-xs font-extrabold transition ${
+                authView === 'login' || authView === 'forgot'
+                  ? 'bg-[#111111] text-white'
+                  : 'text-[#525252] hover:text-[#111111]'
+              }`}
             >
-              Demo Pekerja
+              Masuk
             </button>
             <button
               type="button"
               onClick={() => {
-                setDemoRole('company')
-                setAuthMode('demo')
+                setAuthView('register')
+                setAuthNotice(null)
               }}
-              className="py-2 rounded-full border border-[#E5E5E5] text-xs font-bold"
+              className={`h-10 rounded-full text-xs font-extrabold transition ${
+                authView === 'register'
+                  ? 'bg-[#111111] text-white'
+                  : 'text-[#525252] hover:text-[#111111]'
+              }`}
             >
-              Demo Mitra
+              Daftar
             </button>
           </div>
+
+          {authNotice && (
+            <div
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-semibold ${
+                authNotice.type === 'error'
+                  ? 'bg-red-50 text-red-700 border border-red-200'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              }`}
+            >
+              {authNotice.text}
+            </div>
+          )}
+
+          {/* LOGIN VIEW */}
+          {authView === 'login' && (
+            <>
+              <div className="space-y-1.5">
+                <h2 className="text-[26px] font-extrabold leading-[1.15] tracking-tight text-[#111111]">
+                  Cari kerja cepat,
+                  <br />
+                  <span className="text-[#FF621E]">pembayaran jelas.</span>
+                </h2>
+                <p className="text-xs text-[#737373] leading-relaxed">
+                  Masuk sebagai Pencari Kerja atau Mitra Bisnis dalam satu aplikasi.
+                </p>
+              </div>
+
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#111111]">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="nama@email.com"
+                    className="w-full h-11 rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#111111] focus:outline-none"
+                  />
+                </div>
+
+                <PasswordInput
+                  label="Password"
+                  value={loginPassword}
+                  onChange={setLoginPassword}
+                  placeholder="Masukkan password"
+                />
+
+                <div className="flex items-center justify-between text-xs">
+                  <label className="inline-flex items-center gap-2 font-semibold text-[#525252] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#E5E5E5] accent-[#111111]"
+                    />
+                    Ingat saya
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthView('forgot')
+                      setAuthNotice(null)
+                    }}
+                    className="font-bold text-[#FF621E] hover:underline"
+                  >
+                    Lupa password?
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-full bg-[#FF621E] hover:bg-[#E55214] text-white text-sm font-extrabold transition"
+                >
+                  {submitting ? 'Memproses...' : 'Masuk'}
+                </button>
+              </form>
+            </>
+          )}
+
+          {/* FORGOT PASSWORD VIEW */}
+          {authView === 'forgot' && (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-xl font-extrabold text-[#111111]">Reset Password</h2>
+                <p className="text-xs text-[#737373]">
+                  Masukkan email akunmu untuk menerima link reset password.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-[#111111]">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="nama@email.com"
+                  className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-12 rounded-full bg-[#FF621E] text-white text-sm font-extrabold"
+              >
+                {submitting ? 'Mengirim...' : 'Kirim Link Reset'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthView('login')}
+                className="w-full text-xs font-bold text-[#525252] hover:text-[#111111]"
+              >
+                Kembali ke Masuk
+              </button>
+            </form>
+          )}
+
+          {/* REGISTER VIEW */}
+          {authView === 'register' && (
+            <form onSubmit={handleRegister} className="space-y-3.5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-extrabold text-[#111111]">Buat Akun LOKA</h2>
+                <p className="text-xs text-[#737373]">Pilih peranmu untuk mulai menggunakan aplikasi.</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRegRole('worker')}
+                  className={`py-2 rounded-full border text-xs font-bold ${
+                    regRole === 'worker'
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-white text-[#525252] border-[#E5E5E5]'
+                  }`}
+                >
+                  Pencari Kerja
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegRole('company')}
+                  className={`py-2 rounded-full border text-xs font-bold ${
+                    regRole === 'company'
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-white text-[#525252] border-[#E5E5E5]'
+                  }`}
+                >
+                  Mitra Bisnis
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#111111]">
+                  {regRole === 'worker' ? 'Nama Lengkap' : 'Nama Usaha / Mitra'}
+                </label>
+                <input
+                  required
+                  value={regRole === 'worker' ? regForm.fullName : regForm.companyName}
+                  onChange={(e) =>
+                    setRegForm({
+                      ...regForm,
+                      [regRole === 'worker' ? 'fullName' : 'companyName']: e.target.value,
+                    })
+                  }
+                  placeholder={regRole === 'worker' ? 'Contoh: Dimas Pratama' : 'Contoh: Kopi Senja'}
+                  className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#111111]">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={regForm.email}
+                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                  placeholder="nama@email.com"
+                  className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#111111]">No. WhatsApp</label>
+                <input
+                  required
+                  value={regForm.phone}
+                  onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                  placeholder="08xxxxxxxxxx"
+                  className="w-full h-11 rounded-xl border border-[#E5E5E5] px-3.5 text-sm"
+                />
+              </div>
+
+              <PasswordInput
+                label="Password"
+                value={regForm.password}
+                onChange={(val) => setRegForm({ ...regForm, password: val })}
+                placeholder="Minimal 6 karakter"
+              />
+
+              <PasswordInput
+                label="Konfirmasi Password"
+                value={regForm.confirmPassword}
+                onChange={(val) => setRegForm({ ...regForm, confirmPassword: val })}
+                placeholder="Ulangi password"
+              />
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-12 rounded-full bg-[#FF621E] hover:bg-[#E55214] text-white text-sm font-extrabold"
+              >
+                {submitting ? 'Mendaftarkan...' : 'Daftar Sekarang'}
+              </button>
+            </form>
+          )}
         </div>
       </div>
     )
